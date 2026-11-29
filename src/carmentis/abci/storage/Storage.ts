@@ -1,14 +1,12 @@
-import fs, { mkdirSync } from 'node:fs';
+import fs from 'node:fs';
 import { access, readdir, mkdir, open, rm } from 'node:fs/promises';
 import path from 'path';
 import { SnapshotDataCopyManager } from '../snapshots/SnapshotDataCopyManager';
 import { DbInterface } from '../database/DbInterface';
 import {Microblock, Utils} from '@cmts-dev/carmentis-sdk-core';
-import { FileIdentifier } from '../types/FileIdentifier';
+import { FileIdentifier } from './FileIdentifier';
 import { getLogger } from '@logtape/logtape';
 import { IStorage } from './IStorage';
-
-const ENDLESS_DIRECTORY_NAME = 'endless';
 
 export enum MicroblockReadingMode {
     READ_FULL = 0,
@@ -17,22 +15,6 @@ export enum MicroblockReadingMode {
 }
 
 export class Storage implements IStorage {
-    /**
-     * Converts the 32-bit encoded expiration day and microblock hash to a 32-bit file identifier:
-     * - the range 0x00000000 - 0x000EFFFF is reserved for special uses (only 0x00000000 is currently
-     *   used to identify the database file in a snapshot)
-     * - the range 0x000F0000 - 0xFEFFFFFF is used for files with an expiration day
-     * - the range 0xFF000000 - 0xFF0000FF is used for files with endless storage
-     * - the range 0xFF000100 - 0xFFFFFFFF is currently not used
-     */
-    static getFileIdentifier(expirationDay: number, hash: Uint8Array): FileIdentifier {
-        return (
-            expirationDay
-            ? Utils.dateToDay(new Date(expirationDay * 1000))
-            : (0xff000000 | hash[0]) >>> 0
-        );
-    }
-
     private db: DbInterface;
     private path: string;
     private static logger = getLogger(['node', 'storage', Storage.name]);
@@ -41,6 +23,10 @@ export class Storage implements IStorage {
     constructor(db: DbInterface, path: string) {
         this.db = db;
         this.path = path;
+    }
+
+    getPath() {
+        return this.path;
     }
 
     async getFilesWithExpirationDayBefore(dayTimestamp: number) {
@@ -93,7 +79,7 @@ export class Storage implements IStorage {
         size: number,
     ) {
         const copyManager = new SnapshotDataCopyManager();
-        const filePath = this.getFilePath(fileIdentifier);
+        const filePath = fileIdentifier.getFilePath(this.path);
 
         await copyManager.copyFileToBuffer(filePath, buffer, bufferOffset, fileOffset, size);
     }
@@ -110,7 +96,7 @@ export class Storage implements IStorage {
         size: number,
     ) {
         const copyManager = new SnapshotDataCopyManager();
-        const filePath = this.getFilePath(fileIdentifier);
+        const filePath = fileIdentifier.getFilePath(this.path);
 
         await copyManager.copyBufferToFile(filePath, buffer, bufferOffset, fileOffset, size);
     }
@@ -157,7 +143,8 @@ export class Storage implements IStorage {
             return undefined
         }
 
-        const filePath = this.getFilePath(storageInfo.fileIdentifier);
+        const fileIdentifier = new FileIdentifier(storageInfo.fileIdentifier);
+        const filePath = fileIdentifier.getFilePath(this.path);
 
         try {
             const handle = await open(filePath, 'r');
@@ -177,11 +164,11 @@ export class Storage implements IStorage {
     }
 
     async writeTransactions(
-        fileIdentifier: number,
+        fileIdentifier: FileIdentifier,
         expectedFileSizeBeforeWriting: number,
         transactions: Uint8Array[],
     ) {
-        const filePath = this.getFilePath(fileIdentifier);
+        const filePath = fileIdentifier.getFilePath(this.path);
         const directoryPath = path.dirname(filePath);
 
         try {
@@ -245,42 +232,5 @@ export class Storage implements IStorage {
                 await dirHandle.close();
             }
         }
-    }
-
-    /**
-     * Converts a 32-bit file identifier to a file path:
-     * - either [this.path]/[ENDLESS_DIRECTORY_NAME]/NN.bin for files with endless storage
-     * - or [this.path]/YYYY/YYYYMMDD.bin for files with an expiration day
-     */
-    getFilePath(fileIdentifier: FileIdentifier): string {
-        let directory: string;
-        let filename: string;
-
-        const hasExpirationDay = fileIdentifier < 0xff000000;
-        if (hasExpirationDay) {
-            // We extract the expiration day from the file identifier.
-            const [year, month, day] = Utils.decodeDay(fileIdentifier);
-            const yearStr = year.toString(10);
-            const monthStr = month.toString(10).padStart(2, '0');
-            const dayStr = day.toString(10).padStart(2, '0');
-
-            directory = yearStr;
-            filename = yearStr + monthStr + dayStr;
-        } else {
-            directory = ENDLESS_DIRECTORY_NAME;
-
-            // We use the hex-encoded upmost first byte of the microblock hash as the filename.
-            filename = (fileIdentifier & 0xff)
-                .toString(16) // encoding in hex
-                .padStart(2, '0');
-        }
-
-        // we ensure that the directory exists
-        const directoryPath = path.join(this.path, directory);
-        mkdirSync(directoryPath, { recursive: true });
-
-        // we return the file path
-        const filePath = path.join(directoryPath, filename + '.bin');
-        return filePath;
     }
 }
