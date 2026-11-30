@@ -196,14 +196,21 @@ export class Storage implements IStorage {
         try {
             const stats = await handle.stat();
             const fileSize = stats.size;
+            const info = `size in DB is ${expectedFileSizeBeforeWriting}, actual size is ${fileSize}`;
 
             if (fileSize < expectedFileSizeBeforeWriting) {
                 throw new Error(
-                    `PANIC - '${filePath}' is smaller than expected (size in DB is ${expectedFileSizeBeforeWriting}, actual size is ${fileSize})`,
+                    `PANIC - '${filePath}' is smaller than expected (${info})`,
                 );
             }
+            else if (fileSize > expectedFileSizeBeforeWriting) {
+                this.logger.warn(`'${filePath}' is bigger than expected (${info})`);
+                this.logger.warn(`the node may have been stopped before the last DB commit`);
+                this.logger.warn('applying file truncation');
+                await handle.truncate(expectedFileSizeBeforeWriting);
+            }
 
-            let position = fileSize;
+            let position = expectedFileSizeBeforeWriting;
 
             for (const tx of transactions) {
                 this.logger.debug(`Writing ${tx.length} bytes to ${filePath}`);
