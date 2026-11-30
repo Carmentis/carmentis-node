@@ -8,13 +8,15 @@ import { LevelDb } from '../database/LevelDb';
 import { Storage } from '../storage/Storage';
 import { SnapshotDataCopyManager } from '../snapshots/SnapshotDataCopyManager';
 import { SnapshotChunksFile } from '../snapshots/SnapshotChunksFile';
-
+import { FileIdentifier } from '../storage/FileIdentifier';
+import { FileEntry } from '../types/FileEntry';
 import { Utils } from '@cmts-dev/carmentis-sdk-core';
 import { getLogger } from '@logtape/logtape';
 import {StoredSnapshot, StoredSnapshotSchema} from '../types/valibot/snapshots/StoredSnapshot';
 import * as v from 'valibot';
 import { NodeEncoder } from '../NodeEncoder';
 import { LevelDbTable } from '../database/LevelDbTable';
+import { MicroblockStorageObject } from '../types/MicroblockStorageObject';
 
 type DbIterator = ReturnType<LevelDb['getDbIterator']>
 
@@ -161,8 +163,8 @@ export class SnapshotsManager {
         let chunkSize = 0;
 
         // TODO replace chunk callback
-        await chunksFile.processChunk(index - 1, async (fileIdentifier, offset, size) => {
-            chunkSize += size;
+        await chunksFile.processChunk(index - 1, async (obj: MicroblockStorageObject) => {
+            chunkSize += obj.size;
         });
 
         if (chunkSize > this.chunkSize) {
@@ -176,20 +178,20 @@ export class SnapshotsManager {
 
         await chunksFile.processChunk(
             index - 1,
-            async (fileIdentifier, fileOffset, size) => {
-                this.logger.debug(`getChunk() - processChunk callback with fileIdentifier: ${Utils.numberToHexa(fileIdentifier, 8)}, fileOffset: ${fileOffset}, size: ${size}`);
-                if (fileIdentifier == 0) {
-                    await this.copyDbFileToBuffer(height, buffer, bufferOffset, fileOffset, size);
+            async (obj: MicroblockStorageObject) => {
+                this.logger.debug(`getChunk() - processChunk callback with fileIdentifier: ${obj.fileIdentifier.getIdAsHexa()}, fileOffset: ${obj.offset}, size: ${obj.size}`);
+                if (obj.fileIdentifier.isDbFileIdentifier()) {
+                    await this.copyDbFileToBuffer(height, buffer, bufferOffset, obj.offset, obj.size);
                 } else {
                     await storage.copyFileToBuffer(
-                        fileIdentifier,
+                        obj.fileIdentifier,
                         buffer,
                         bufferOffset,
-                        fileOffset,
-                        size,
+                        obj.offset,
+                        obj.size,
                     );
                 }
-                bufferOffset += size;
+                bufferOffset += obj.size;
             }
         );
 
@@ -220,20 +222,20 @@ export class SnapshotsManager {
 
         await chunksFile.processChunk(
             index - 1,
-            async (fileIdentifier, fileOffset, size) => {
-                this.logger.info(`loadReceivedChunk() - processChunk callback with fileIdentifier: ${Utils.numberToHexa(fileIdentifier, 8)}, fileOffset: ${fileOffset}, size: ${size}`);
-                if (fileIdentifier == 0) {
-                    await this.copyBufferToDbFile(info.height, buffer, bufferOffset, fileOffset, size);
+            async (obj: MicroblockStorageObject) => {
+                this.logger.info(`loadReceivedChunk() - processChunk callback with fileIdentifier: ${obj.fileIdentifier.getIdAsHexa()}, fileOffset: ${obj.offset}, size: ${obj.size}`);
+                if (obj.fileIdentifier.isDbFileIdentifier()) {
+                    await this.copyBufferToDbFile(info.height, buffer, bufferOffset, obj.offset, obj.size);
                 } else {
                     await storage.copyBufferToFile(
-                        fileIdentifier,
+                        obj.fileIdentifier,
                         buffer,
                         bufferOffset,
-                        fileOffset,
-                        size,
+                        obj.offset,
+                        obj.size,
                     );
                 }
-                bufferOffset += size;
+                bufferOffset += obj.size;
             }
         );
 
@@ -344,8 +346,8 @@ export class SnapshotsManager {
         this.logger.debug(`Writing in temporary file ${temporaryPath}`);
         const handle = await open(temporaryPath, 'w');
 
-        const files: [number, number][] = [];
-        let earliestFileIdentifier = 0xff000000;
+        const files: FileEntry[] = [];
+        let earliestFileIdentifier = new FileIdentifier(0xff000000);
         let height: number | undefined = undefined;
         let size = 0;
 
@@ -371,11 +373,13 @@ export class SnapshotsManager {
             }
             // if this is a DB_DATA_FILE record, collect the file identifier and size
             else if (key[1] == dataFileTableChar0 && key[2] == dataFileTableChar1) {
-                const fileIdentifier = [4, 5, 6, 7].reduce((t, n) => t * 0x100 + key[n], 0);
+                const fileIdentifier = FileIdentifier.fromKey(key.slice(4, 8));
                 const serializedDataFile = value;
                 const dataFile = NodeEncoder.decodeDataFile(serializedDataFile);
-                files.push([fileIdentifier, dataFile.fileSize]);
-                earliestFileIdentifier = Math.min(earliestFileIdentifier, fileIdentifier);
+                files.push({ fileIdentifier, size: dataFile.fileSize });
+                if (fileIdentifier.getId() < earliestFileIdentifier.getId()) {
+                    earliestFileIdentifier = fileIdentifier;
+                }
             }
         }
         await handle.close();
@@ -388,16 +392,13 @@ export class SnapshotsManager {
         this.logger.info(`Moving temporary file ${temporaryPath} -> ${dbFilePath}`)
         await rename(temporaryPath, dbFilePath);
 
-        files.push([0, size]);
+        files.push({ fileIdentifier: FileIdentifier.dbFileIdentifier(), size });
 
         let earliestFileDate = "";
 
-        if(earliestFileIdentifier < 0xff000000) {
-            const [earliestYear, earliestMonth, earliestDay] = Utils.decodeDay(earliestFileIdentifier);
-            earliestFileDate =
-                earliestYear.toString(10) +
-                earliestMonth.toString(10).padStart(2, '0') +
-                earliestDay.toString(10).padStart(2, '0');
+        if(earliestFileIdentifier.hasExpirationDay()) {
+            const path = earliestFileIdentifier.getRelativePath();
+            earliestFileDate = path.filename;
         }
         return { height, files, earliestFileDate, dbFilePath };
     }
@@ -472,13 +473,13 @@ export class SnapshotsManager {
     /**
      * Creates the chunks file.
      */
-    private async createChunksFile(height: number, files: [number, number][]) {
+    private async createChunksFile(height: number, files: FileEntry[]) {
         const chunks: Uint8Array[][] = [];
         let currentChunk: Uint8Array[] = [];
         let currentChunkSize = 0;
 
-        for (const [ fileIdentifier, committedSize ] of files) {
-            this.logger.debug(`Adding to chunks file: fileIdentifier = ${Utils.numberToHexa(fileIdentifier, 8)}, committedSize = ${committedSize}`);
+        for (const { fileIdentifier, size: committedSize } of files) {
+            this.logger.debug(`Adding to chunks file: fileIdentifier = ${fileIdentifier.getIdAsHexa()}, committedSize = ${committedSize}`);
 
             let remainingSize = committedSize;
             let offset = 0;

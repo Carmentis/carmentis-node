@@ -1,5 +1,7 @@
+import { FileIdentifier } from "../storage/FileIdentifier";
+
 export interface MicroblockStorageObject {
-    fileIdentifier: number
+    fileIdentifier: FileIdentifier,
     offset: number,
     size: number,
 }

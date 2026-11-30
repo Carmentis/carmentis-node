@@ -6,6 +6,8 @@ import { Storage } from '../storage/Storage';
 import { getLogger } from '@logtape/logtape';
 import { LevelDbTable } from "../database/LevelDbTable";
 import { NodeEncoder } from "../NodeEncoder";
+import { FileIdentifier } from '../storage/FileIdentifier';
+import { FileEntry } from '../types/FileEntry';
 
 const CHALLENGE_FILES_PER_CHALLENGE = 8;
 const CHALLENGE_PARTS_PER_FILE = 256;
@@ -35,16 +37,16 @@ export class ChallengeManager {
 
         // fileEntries[] is the list of all pairs [ fileIdentifier, fileSize ],
         // sorted by file identifiers in ascending order
-        const fileEntries = [];
+        const fileEntries: FileEntry[] = [];
         for (const dataFileEntry of dataFileEntries) {
             const dataFileKey = dataFileEntry.dataFileKey;
             const dataFile = dataFileEntry.dataFile;
-            fileEntries.push([
-                dataFileKey.reduce((t, n) => t * 0x100 + n, 0),
-                dataFile.fileSize
-            ]);
+            fileEntries.push({
+                fileIdentifier: FileIdentifier.fromKey(dataFileKey),
+                size: dataFile.fileSize
+            });
         }
-        fileEntries.sort(([key0], [key1]) => key0 - key1);
+        fileEntries.sort((entry0, entry1) => entry0.fileIdentifier.getId() - entry1.fileIdentifier.getId());
         const filesCount = fileEntries.length;
 
         if (!filesCount) {
@@ -54,8 +56,8 @@ export class ChallengeManager {
 
         for (let fileNdx = 0; fileNdx < CHALLENGE_FILES_PER_CHALLENGE; fileNdx++) {
             const fileRank = getRandom48() % filesCount;
-            const [ fileIdentifier, committedSize ] = fileEntries[fileRank];
-            const filePath = this.storage.getFilePath(fileIdentifier);
+            const { fileIdentifier, size: committedSize } = fileEntries[fileRank];
+            const filePath = fileIdentifier.getFilePath(this.storage.getPath());
             const challengeFile = new ChallengeFile(filePath, committedSize);
             await challengeFile.open();
 
