@@ -32,6 +32,7 @@ import { GlobalState } from '../../../abci/state/GlobalState';
 import { GlobalStateUpdater } from '../../../abci/state/GlobalStateUpdater';
 import { LevelDb } from '../../../abci/database/LevelDb';
 import { Storage } from '../../../abci/storage/Storage';
+import { FileIdentifier } from '../../../abci/storage/FileIdentifier';
 import { SnapshotsManager } from '../../../abci/snapshots/SnapshotsManager';
 import { LevelDbTable } from '../../../abci/database/LevelDbTable';
 import { NodeEncoder } from '../../../abci/NodeEncoder';
@@ -342,7 +343,7 @@ export class SimulatedCometNode {
         const entries = NodeEncoder.decodeDataFileTable(await this.db.getFullTable(LevelDbTable.DATA_FILE));
         const map = new Map<number, { fileSize: number; microblockCount: number }>();
         for (const { dataFileKey, dataFile } of entries) {
-            map.set(dataFileKey.reduce((t, n) => t * 0x100 + n, 0), dataFile);
+            map.set(FileIdentifier.fromKey(dataFileKey).getId(), dataFile);
         }
         return map;
     }
@@ -378,7 +379,7 @@ export class SimulatedCometNode {
     }
 
     fileNameOf(fileIdentifier: number) {
-        return this.storage.getFilePath(fileIdentifier);
+        return new FileIdentifier(fileIdentifier).getFilePath(this.storage.getPath());
     }
 
     async readMicroblock(hash: Uint8Array) {
@@ -395,11 +396,10 @@ export class SimulatedCometNode {
 
 /** 'YYYYMMDD' of a dated file identifier (encoded day) */
 export function fileIdentifierToDayString(fileIdentifier: number) {
-    const [y, m, d] = Utils.decodeDay(fileIdentifier);
-    return `${y}${String(m).padStart(2, '0')}${String(d).padStart(2, '0')}`;
+    return new FileIdentifier(fileIdentifier).getDateAsString();
 }
 
-export const isEndless = (fileIdentifier: number) => fileIdentifier >= 0xff000000;
+export const isEndless = (fileIdentifier: number) => !new FileIdentifier(fileIdentifier).hasExpirationDay();
 
 /**
  * Checks the consistency between the database (DATA_FILE, MICROBLOCK_STORAGE) and the data files on disk,

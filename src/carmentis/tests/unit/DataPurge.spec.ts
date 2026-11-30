@@ -12,7 +12,7 @@ import { AbciRequestType, AbciResponseType, CMTSToken, Hash, Utils } from '@cmts
 import {
     SimulatedCometNode, assertStorageConsistency, dayOf, utcDayString, DAY,
 } from './helpers/simulatedComet';
-import { Storage } from '../../abci/storage/Storage';
+import { FileIdentifier } from '../../abci/storage/FileIdentifier';
 import { ResponseProcessProposal_ProposalStatus } from '../../../proto/tendermint/abci/types';
 
 const CMTS = (n: number) => CMTSToken.createCMTS(n).getAmountAsAtomic();
@@ -131,7 +131,7 @@ describe('Purge of expired data (simulated CometBFT + AbciService)', () => {
         const w = await setupWorld(await newNode());
         const { node } = w;
         const exp = expiresOn(10);
-        const fileId = Storage.getFileIdentifier(exp, new Uint8Array(32));
+        const fileId = FileIdentifier.fromExpirationDayAndHash(exp, new Uint8Array(32)).getId();
 
         const ledgerId = await createLedger(w, exp, T0 + 600);
         const mb1 = await publish(w, ledgerId, 1, T0 + 700);

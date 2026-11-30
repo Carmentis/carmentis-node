@@ -9,7 +9,7 @@ import { join } from 'path';
 import { CMTSToken, Microblock, Utils } from '@cmts-dev/carmentis-sdk-core';
 import { CachedStorage } from '../../abci/storage/CachedStorage';
 import { CachedLevelDb } from '../../abci/database/CachedLevelDb';
-import { Storage } from '../../abci/storage/Storage';
+import { FileIdentifier } from '../../abci/storage/FileIdentifier';
 import { StorageCleaner } from '../../abci/storage/StorageCleaner';
 import { SnapshotsManager } from '../../abci/snapshots/SnapshotsManager';
 
@@ -28,14 +28,15 @@ beforeEach(async () => {
     node = await createTestNode();
     cachedDb = new CachedLevelDb(node.db);
     cachedStorage = new CachedStorage(node.storage, cachedDb);
-    root = (node.storage as any).path;
+    root = node.storage.getPath();
 });
 afterEach(async () => {
     process.env.TZ = ORIGINAL_TZ;
     await node.cleanup();
 });
 
-const relativePath = (fileIdentifier: number) => node.storage.getFilePath(fileIdentifier).slice(root.length + 1);
+const fileIdOf = (expirationTs: number, hash: Uint8Array) => FileIdentifier.fromExpirationDayAndHash(expirationTs, hash);
+const relativePath = (fileIdentifier: FileIdentifier) => fileIdentifier.getFilePath(root).slice(root.length + 1);
 
 async function someMicroblock() {
     const issuer = await createIssuer(node);
@@ -52,19 +53,20 @@ function touch(relative: string, content = 'x') {
 
 async function dataFileIdentifiers() {
     const entries = await cachedDb.getFullDataFileTable();
-    return entries.map((e) => e.dataFileKey.reduce((t, n) => t * 0x100 + n, 0)).sort((a, b) => a - b);
+    return entries.map((e) => FileIdentifier.fromKey(e.dataFileKey).getId()).sort((a, b) => a - b);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 describe('Storage file identifiers and paths', () => {
     it('stores the data expiring on a given day in the file of that day', () => {
-        expect(relativePath(Storage.getFileIdentifier(utc(2026, 6, 3), HASH))).toBe('2026/20260603.bin');
-        expect(relativePath(Storage.getFileIdentifier(utc(2026, 12, 31, 12), HASH))).toBe('2026/20261231.bin');
+        expect(relativePath(fileIdOf(utc(2026, 6, 3), HASH))).toBe('2026/20260603.bin');
+        expect(relativePath(fileIdOf(utc(2026, 12, 31, 12), HASH))).toBe('2026/20261231.bin');
     });
 
     it('stores endless data in the endless directory, in a file chosen by the first byte of the hash', () => {
-        const id = Storage.getFileIdentifier(0, HASH);
-        expect(id).toBe(0xff0000ab);
+        const id = fileIdOf(0, HASH);
+        expect(id.getId()).toBe(0xff0000ab);
+        expect(id.hasExpirationDay()).toBe(false);
         expect(relativePath(id)).toBe('endless/ab.bin');
     });
 
@@ -72,11 +74,11 @@ describe('Storage file identifiers and paths', () => {
         'computes the same file for a given expiration timestamp whatever the time zone of the node (%s)',
         (tz) => {
             const timestamps = [utc(2026, 6, 3), utc(2026, 6, 3, 12), utc(2026, 6, 3, 23)];
-            const inUtc = timestamps.map((ts) => Storage.getFileIdentifier(ts, HASH));
+            const inUtc = timestamps.map((ts) => fileIdOf(ts, HASH).getId());
             process.env.TZ = tz;
-            const inTz = timestamps.map((ts) => Storage.getFileIdentifier(ts, HASH));
+            const inTz = timestamps.map((ts) => fileIdOf(ts, HASH).getId());
             expect(inTz).toEqual(inUtc);
-            expect(inTz.map(relativePath)).toEqual(timestamps.map(() => '2026/20260603.bin'));
+            expect(inTz.map((id) => relativePath(new FileIdentifier(id)))).toEqual(timestamps.map(() => '2026/20260603.bin'));
         },
     );
 });
@@ -105,7 +107,7 @@ describe('CachedStorage.purgeDataFileTable', () => {
     async function addFile(expirationTs: number) {
         const { mb, serialized } = await someMicroblock();
         await cachedStorage.addMicroblockToBuffer(expirationTs, mb, serialized);
-        return Storage.getFileIdentifier(expirationTs, mb.getHashAsBytes());
+        return fileIdOf(expirationTs, mb.getHashAsBytes()).getId();
     }
 
     it('removes the expired entries only, and keeps the non-expired and endless ones', async () => {
@@ -150,7 +152,7 @@ describe('CachedStorage.purgeDataFileTable', () => {
 
         const storageOf = (mb: Microblock) => node.db.getMicroblockStorage(mb.getHashAsBytes());
         expect((await storageOf(second.mb))?.offset).toBe(first.serialized.length);
-        const fileKey = new Uint8Array(Utils.intToByteArray(Storage.getFileIdentifier(expiration, HASH), 4));
+        const fileKey = fileIdOf(expiration, HASH).getKey();
         expect(await node.db.getDataFileFromDataFileKey(fileKey)).toEqual({
             fileSize: first.serialized.length + second.serialized.length,
             microblockCount: 2,

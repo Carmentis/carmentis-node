@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Microblock, CMTSToken } from '@cmts-dev/carmentis-sdk-core';
 import { CachedStorage } from '../../abci/storage/CachedStorage';
 import { CachedLevelDb } from '../../abci/database/CachedLevelDb';
-import { Storage } from '../../abci/storage/Storage';
+import { FileIdentifier } from '../../abci/storage/FileIdentifier';
 
 let node: TestNode;
 let cachedDb: CachedLevelDb;
@@ -26,7 +26,7 @@ async function someMicroblock() {
 }
 
 // expiration day 0 => "endless" storage, file chosen from the first byte of the microblock hash
-const fileOf = (mb: Microblock) => Storage.getFileIdentifier(0, mb.getHashAsBytes());
+const fileOf = (mb: Microblock) => FileIdentifier.fromExpirationDayAndHash(0, mb.getHashAsBytes());
 
 describe('CachedStorage savepoints', () => {
     it('removes the microblocks buffered since the savepoint on rollback', async () => {
@@ -41,7 +41,7 @@ describe('CachedStorage savepoints', () => {
         cachedDb.rollback();
 
         expect(cachedStorage.getPendingTransactionsByFileIdentifier(fileOf(first.mb))).toEqual([first.serialized]);
-        if (fileOf(second.mb) !== fileOf(first.mb)) {
+        if (fileOf(second.mb).getId() !== fileOf(first.mb).getId()) {
             expect(cachedStorage.getPendingTransactionsByFileIdentifier(fileOf(second.mb))).toBeUndefined();
         }
         expect(await cachedStorage.readFullMicroblock(second.mb.getHashAsBytes(), false)).toBeUndefined();
