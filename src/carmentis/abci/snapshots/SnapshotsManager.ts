@@ -45,6 +45,10 @@ export class SnapshotsManager {
         this.format = FORMAT;
     }
 
+    isSnapshotInProgress() {
+        return this.snapshotInProgress > 0;
+    }
+
     getFormat() {
         return this.format;
     }

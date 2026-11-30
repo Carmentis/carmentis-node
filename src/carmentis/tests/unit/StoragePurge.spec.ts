@@ -56,11 +56,13 @@ async function dataFileIdentifiers() {
     return entries.map((e) => FileIdentifier.fromKey(e.dataFileKey).getId()).sort((a, b) => a - b);
 }
 
+const normalizePath = (path: string) => path.replace(/\\/g, '/');
+
 // ---------------------------------------------------------------------------------------------------------------
 describe('Storage file identifiers and paths', () => {
     it('stores the data expiring on a given day in the file of that day', () => {
-        expect(relativePath(fileIdOf(utc(2026, 6, 3), HASH))).toBe('2026/20260603.bin');
-        expect(relativePath(fileIdOf(utc(2026, 12, 31, 12), HASH))).toBe('2026/20261231.bin');
+        expect(normalizePath(relativePath(fileIdOf(utc(2026, 6, 3), HASH)))).toBe('2026/20260603.bin');
+        expect(normalizePath(relativePath(fileIdOf(utc(2026, 12, 31, 12), HASH)))).toBe('2026/20261231.bin');
     });
 
     it('stores endless data in the endless directory, in a file chosen by the first byte of the hash', () => {
@@ -78,7 +80,7 @@ describe('Storage file identifiers and paths', () => {
             process.env.TZ = tz;
             const inTz = timestamps.map((ts) => fileIdOf(ts, HASH).getId());
             expect(inTz).toEqual(inUtc);
-            expect(inTz.map((id) => relativePath(new FileIdentifier(id)))).toEqual(timestamps.map(() => '2026/20260603.bin'));
+            expect(inTz.map((id) => normalizePath(relativePath(new FileIdentifier(id))))).toEqual(timestamps.map(() => '2026/20260603.bin'));
         },
     );
 });
@@ -167,6 +169,7 @@ describe('StorageCleaner', () => {
     function cleanerWithSnapshots(earliestFileDates: string[]) {
         const snapshots = {
             getList: async () => earliestFileDates.map((earliestFileDate, height) => ({ height, metadata: { earliestFileDate } })),
+            isSnapshotInProgress: () => false,
         } as unknown as SnapshotsManager;
         return new StorageCleaner(snapshots, node.storage);
     }
@@ -203,6 +206,6 @@ describe('StorageCleaner', () => {
 
     it('does nothing when the storage contains no dated files', async () => {
         touch('endless/00.bin');
-        await expect(cleanerWithSnapshots([]).removeExpiredDataFiles(utc(2026, 6, 5) + DAY)).resolves.toBeUndefined();
+        await expect(cleanerWithSnapshots([]).removeExpiredDataFiles(utc(2026, 6, 5) + DAY)).resolves.toEqual(0);
     });
 });

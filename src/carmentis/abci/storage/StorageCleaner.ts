@@ -2,7 +2,6 @@ import { SnapshotsManager } from "../snapshots/SnapshotsManager";
 import { Storage } from "./Storage";
 import { rm } from "node:fs/promises";
 import { getLogger } from "@logtape/logtape";
-import { Utils } from "@cmts-dev/carmentis-sdk-core";
 
 export class StorageCleaner {
     private snapshotsManager: SnapshotsManager;
@@ -18,20 +17,24 @@ export class StorageCleaner {
 
     /**
      * Removes expired data files.
+     * This task is deferred if a snapshot is currently being created.
+     * 
      * A data file may be deleted if the following conditions are both met:
      * - The data it contains has expired, i.e. its file identifier is less than the day timestamp.
-     * - It is not referenced by any of the snapshots that this node still stores. An additional 24-hour delay is applied
-     *   to avoid any issues in the event that a snapshot references files which -- while in use at the time the snapshot
-     *   creation process began -- are due to be deleted the following day.
+     * - It is not referenced by any of the snapshots that this node still stores.
      *
      * @param dayTimestamp - the day timestamp of the block that triggered the call
+     * @returns {null | number} - 'null' if the task was deferred, otherwise the number of deleted files
      */
-    async removeExpiredDataFiles(dayTimestamp: number) {
-        const earliestSnapshotFileTimestamp = await this.getEarliestSnapshotFileTimestamp();
-        const safeSnapshotFileTimestamp = Utils.addDaysToTimestamp(earliestSnapshotFileTimestamp, -1);
-        this.logger.debug(`dayTimestamp = ${dayTimestamp}, earliestSnapshotFileTimestamp = ${earliestSnapshotFileTimestamp}, safeSnapshotFileTimestamp = ${safeSnapshotFileTimestamp}`);
+    async removeExpiredDataFiles(dayTimestamp: number): Promise<null | number> {
+        if (this.snapshotsManager.isSnapshotInProgress()) {
+            return null;
+        }
 
-        const minimumTimestamp = Math.min(dayTimestamp, safeSnapshotFileTimestamp);
+        const earliestSnapshotFileTimestamp = await this.getEarliestSnapshotFileTimestamp();
+        this.logger.debug(`dayTimestamp = ${dayTimestamp}, earliestSnapshotFileTimestamp = ${earliestSnapshotFileTimestamp}`);
+
+        const minimumTimestamp = Math.min(dayTimestamp, earliestSnapshotFileTimestamp);
         const minimumDate = new Date(minimumTimestamp * 1000).toISOString();
         this.logger.debug(`looking for data files to delete with expiration before ${minimumDate}`);
 
@@ -42,6 +45,7 @@ export class StorageCleaner {
             this.logger.info(`Deleting expired data file: '${file}'`);
             await rm(file);
         }
+        return fileList.length;
     }
 
     /**

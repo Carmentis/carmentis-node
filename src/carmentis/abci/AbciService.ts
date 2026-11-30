@@ -1138,8 +1138,10 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             this.commitLogger.info(`Starting storage cleaner`);
             const storage = this.getStorage();
             const storageCleaner = new StorageCleaner(snapshot, storage);
-            await storageCleaner.removeExpiredDataFiles(newDayTimestamp);
-            state.setNewDayTimestamp(0);
+            const res = await storageCleaner.removeExpiredDataFiles(newDayTimestamp);
+            if (res !== null) {
+                state.setNewDayTimestamp(0);
+            }
         }
 
         // Create snapshots under conditions that we are not already importing snapshots and it is
