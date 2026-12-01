@@ -418,7 +418,8 @@ export class SnapshotsManager {
         const stats = await handle.stat();
         const fileSize = stats.size;
 
-        const sizeBuffer = new Uint8Array(2);
+        const keySizeBuffer = new Uint8Array(bytesPerKeyLength);
+        const valueSizeBuffer = new Uint8Array(bytesPerValueLength);
         let batch = this.db.getBatch();
         let fileOffset = 0;
         let size;
@@ -428,7 +429,7 @@ export class SnapshotsManager {
         await this.db.clear();
 
         for (let batchSize = 0; ; batchSize++) {
-            rd = await handle.read(sizeBuffer, 0, bytesPerKeyLength, fileOffset);
+            rd = await handle.read(keySizeBuffer, 0, bytesPerKeyLength, fileOffset);
             fileOffset += bytesPerKeyLength;
 
             if (!rd.bytesRead || batchSize == DB_BATCH_SIZE) {
@@ -449,7 +450,7 @@ export class SnapshotsManager {
                 break;
             }
 
-            size = Utils.byteArrayToInt([...sizeBuffer]);
+            size = Utils.byteArrayToInt([...keySizeBuffer]);
             const keyBuffer = new Uint8Array(size);
             rd = await handle.read(keyBuffer, 0, size, fileOffset);
             fileOffset += size;
@@ -458,10 +459,10 @@ export class SnapshotsManager {
                 throw new Error(`Encountered end of file while reading key from DB file`);
             }
 
-            rd = await handle.read(sizeBuffer, 0, bytesPerValueLength, fileOffset);
+            rd = await handle.read(valueSizeBuffer, 0, bytesPerValueLength, fileOffset);
             fileOffset += bytesPerValueLength;
 
-            size = Utils.byteArrayToInt([...sizeBuffer]);
+            size = Utils.byteArrayToInt([...valueSizeBuffer]);
             const valueBuffer = new Uint8Array(size);
             rd = await handle.read(valueBuffer, 0, size, fileOffset);
             fileOffset += size;
