@@ -84,8 +84,16 @@ export class SnapshotsManager {
     }
 
     /**
+     * Decides whether the snapshot format should be accepted.
+     * Called internally from OfferSnapshot.
+     */
+    isSnapshotFormatAccepted(format: number): boolean {
+        return format === this.format;
+    }
+
+    /**
      * Gets the list of snapshots stored by this node.
-     * Called internally and from ListSnapshots.
+     * Called internally from ListSnapshots.
      */
     async getList(): Promise<StoredSnapshot[]> {
         const entries = await this.getSnapshotEntriesFromDirectory();
