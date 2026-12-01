@@ -1,7 +1,7 @@
-import {SnapshotsManager} from "../snapshots/SnapshotsManager";
-import {Storage} from "./Storage";
-import {rm} from "node:fs/promises";
-import {getLogger} from "@logtape/logtape";
+import { SnapshotsManager } from "../snapshots/SnapshotsManager";
+import { Storage } from "./Storage";
+import { rm } from "node:fs/promises";
+import { getLogger } from "@logtape/logtape";
 
 export class StorageCleaner {
     private snapshotsManager: SnapshotsManager;
@@ -17,25 +17,35 @@ export class StorageCleaner {
 
     /**
      * Removes expired data files.
+     * This task is deferred if a snapshot is currently being created.
+     * 
      * A data file may be deleted if the following conditions are both met:
      * - The data it contains has expired, i.e. its file identifier is less than the day timestamp.
      * - It is not referenced by any of the snapshots that this node still stores.
      *
      * @param dayTimestamp - the day timestamp of the block that triggered the call
+     * @returns {null | number} - 'null' if the task was deferred, otherwise the number of deleted files
      */
-    async removeExpiredDataFiles(dayTimestamp: number) {
+    async removeExpiredDataFiles(dayTimestamp: number): Promise<null | number> {
+        if (this.snapshotsManager.isSnapshotInProgress()) {
+            return null;
+        }
+
         const earliestSnapshotFileTimestamp = await this.getEarliestSnapshotFileTimestamp();
         this.logger.debug(`dayTimestamp = ${dayTimestamp}, earliestSnapshotFileTimestamp = ${earliestSnapshotFileTimestamp}`);
+
         const minimumTimestamp = Math.min(dayTimestamp, earliestSnapshotFileTimestamp);
         const minimumDate = new Date(minimumTimestamp * 1000).toISOString();
         this.logger.debug(`looking for data files to delete with expiration before ${minimumDate}`);
+
         const fileList = await this.storage.getFilesWithExpirationDayBefore(minimumTimestamp);
         this.logger.debug(`found ${fileList.length} data file(s) to delete`);
 
         for (const file of fileList) {
             this.logger.info(`Deleting expired data file: '${file}'`);
-            await rm(file);
+            await rm(file, { force: true });
         }
+        return fileList.length;
     }
 
     /**

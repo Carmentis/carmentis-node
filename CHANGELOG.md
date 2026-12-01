@@ -1,3 +1,12 @@
+## [1.6.35](https://github.com/Carmentis/carmentis-node/compare/v1.6.34...v1.6.35) (2026-12-01)
+
+
+### Bug Fixes
+
+* better handling of StorageCleaner errors ([7edebf6](https://github.com/Carmentis/carmentis-node/commit/7edebf6ad38f7d81994ff0979c1b8d7d23ca607a))
+* fixed a regression on StorageCleaner and applied another workaround ([3eae962](https://github.com/Carmentis/carmentis-node/commit/3eae962833121324456bc848258b515e01a21498))
+* fixed Storage.writeTransactions() and StorageCleaner.removeExpiredDataFiles() ([a10d301](https://github.com/Carmentis/carmentis-node/commit/a10d30197b52f333b87bac3ad8b813ba94519737))
+
 ## [1.6.34](https://github.com/Carmentis/carmentis-node/compare/v1.6.33...v1.6.34) (2026-11-24)
 
 
