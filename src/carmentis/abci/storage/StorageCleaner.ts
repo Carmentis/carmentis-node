@@ -43,7 +43,7 @@ export class StorageCleaner {
 
         for (const file of fileList) {
             this.logger.info(`Deleting expired data file: '${file}'`);
-            await rm(file);
+            await rm(file, { force: true });
         }
         return fileList.length;
     }

@@ -1138,9 +1138,14 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             this.commitLogger.info(`Starting storage cleaner`);
             const storage = this.getStorage();
             const storageCleaner = new StorageCleaner(snapshot, storage);
-            const res = await storageCleaner.removeExpiredDataFiles(newDayTimestamp);
-            if (res !== null) {
-                state.setNewDayTimestamp(0);
+            try {
+                const res = await storageCleaner.removeExpiredDataFiles(newDayTimestamp);
+                if (res !== null) {
+                    state.setNewDayTimestamp(0);
+                }
+            }
+            catch(err) {
+                this.logger.error(`removeExpiredDataFiles() failed: ${String(err)}`);
             }
         }
 
