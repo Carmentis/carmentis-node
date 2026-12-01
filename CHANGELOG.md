@@ -1,3 +1,10 @@
+## [1.6.37](https://github.com/Carmentis/carmentis-node/compare/v1.6.36...v1.6.37) (2026-12-01)
+
+
+### Bug Fixes
+
+* fixed buffer sizes in SnapshotsManager.importDbFile() ([a7562ef](https://github.com/Carmentis/carmentis-node/commit/a7562ef926bae065673c8180453353c6f64dc743))
+
 ## [1.6.36](https://github.com/Carmentis/carmentis-node/compare/v1.6.35...v1.6.36) (2026-12-01)
 
 
