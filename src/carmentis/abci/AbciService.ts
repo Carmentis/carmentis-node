@@ -1282,12 +1282,27 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
 
     async OfferSnapshot(request: RequestOfferSnapshot) {
         this.snapshotLogger.info(`EVENT: offerSnapshot`);
+        const snapshot = request.snapshot;
 
-        this.importedSnapshot = request.snapshot;
+        if (snapshot === undefined) {
+            this.logger.error('received an undefined snapshot');
+            return ResponseOfferSnapshot.create({
+                result: ResponseOfferSnapshot_Result.REJECT,
+            });
+        }
+
+        const accepted = this.getSnapshot().isSnapshotFormatAccepted(snapshot.format);
+
+        if (!accepted) {
+            return ResponseOfferSnapshot.create({
+                result: ResponseOfferSnapshot_Result.REJECT_FORMAT,
+            });
+        }
+
+        this.importedSnapshot = snapshot;
 
         return ResponseOfferSnapshot.create({
             result: ResponseOfferSnapshot_Result.ACCEPT,
-            //result: ResponseOfferSnapshotResult.OFFER_SNAPSHOT_RESULT_ACCEPT,
         });
     }
 

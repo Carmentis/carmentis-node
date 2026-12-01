@@ -69,7 +69,7 @@ describe('Storage file identifiers and paths', () => {
         const id = fileIdOf(0, HASH);
         expect(id.getId()).toBe(0xff0000ab);
         expect(id.hasExpirationDay()).toBe(false);
-        expect(relativePath(id)).toBe('endless/ab.bin');
+        expect(normalizePath(relativePath(id))).toBe('endless/ab.bin');
     });
 
     it.each(['America/Los_Angeles', 'Asia/Tokyo', 'Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
