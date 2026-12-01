@@ -181,8 +181,8 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         // display the node configuration
         const maxMicroblocksPerBlock = this.nodeConfig.getMaxMicroblocksPerBlock();
         const minMicroblockGasPriceInAtomics = this.nodeConfig.getMinMicroblockGasPriceInAtomics();
-        this.logger.info(`Max microblocks per block: ${maxMicroblocksPerBlock}`)
-        this.logger.info(`Min microblock gas price in atomics: ${minMicroblockGasPriceInAtomics}`)
+        this.logger.info(`Max microblocks per block: ${maxMicroblocksPerBlock}`);
+        this.logger.info(`Min microblock gas price in atomics: ${minMicroblockGasPriceInAtomics}`);
 
         this.logger.info(`ABCI storage at ${abciStoragePath}`);
 
@@ -277,11 +277,15 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         } else {
             const lastBlock = await db.getBlockInformation(last_block_height);
             if (lastBlock === undefined) {
-                throw new Error(`Unable to retrieve information about last block at height ${last_block_height}`);
+                throw new Error(
+                    `Unable to retrieve information about last block at height ${last_block_height}`,
+                );
             }
             const appHash = lastBlock.applicationStateHashes.appHash;
             const hex = EncoderFactory.bytesToHexEncoder();
-            this.logger.info(`Current info: last_block_height=${last_block_height}, last_block_app_hash=${hex.encode(appHash)}`);
+            this.logger.info(
+                `Current info: last_block_height=${last_block_height}, last_block_app_hash=${hex.encode(appHash)}`,
+            );
 
             return ResponseInfo.create({
                 version: '1',
@@ -349,19 +353,34 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         let currentSnapshotFormat = this.getSnapshot().getFormat();
         try {
             this.getSnapshot().setFormat(1);
+
+            // search and import the genesis snapshot chunks from the genesis node
             const genesisSnapshot = await this.searchGenesisSnapshotChunksFromGenesisNode();
             await this.loadReceivedGenesisSnapshotChunks(genesisSnapshot);
             await this.genesisSnapshotStorage.writeGenesisSnapshotChunksToDiskFromEncodedChunks(
                 genesisSnapshot,
             );
-            const { appHash } = await this.getGlobalState().getApplicationStateHashes();
+
+            // migrate the database
+            const globalState = this.getGlobalState();
+            await globalState.migrateValidatorIndexes();
+
+            // returns the migrated application state hash
+            const { appHash } = await globalState.getApplicationStateHashes();
             return appHash;
-        }
-        finally {
+        } finally {
             this.getSnapshot().setFormat(currentSnapshotFormat);
         }
     }
 
+    /**
+     * Loads the received genesis snapshot chunks.
+     *
+     * The final expected result state is the database to be created with all entries.
+     *
+     * @param genesisSnapshotChunks
+     * @private
+     */
     private async loadReceivedGenesisSnapshotChunks(genesisSnapshotChunks: Uint8Array[]) {
         // we load the chunks using the SnapshotManager
         for (let chunkIndex = 0; chunkIndex < genesisSnapshotChunks.length; chunkIndex++) {
@@ -403,11 +422,30 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         return appHash;
     }
 
+    /**
+     * Creates and store the genesis state snapshot.
+     *
+     * @private
+     */
     private async storeGenesisStateSnapshotInSnapshotsFolder() {
         this.logger.info(`Creating genesis snapshot`);
-        await this.getSnapshot().create();
+        const snapshot = this.getSnapshot();
+        const currentFormatVersion = snapshot.getFormat();
+        try {
+            snapshot.setFormat(1);
+            await snapshot.create();
+        } finally {
+            snapshot.setFormat(currentFormatVersion);
+        }
     }
 
+    /**
+     * Returns the genesis snapshot chunks from the genesis node.
+     *
+     * Performs an HTTP request to the genesis node to retrieve the genesis snapshot chunks.
+     *
+     * @private
+     */
     private async searchGenesisSnapshotChunksFromGenesisNode() {
         // we raise an exception if the url is not provided
         const genesisNodeUrl = this.nodeConfig.getGenesisSnapshotRpcEndpoint();
@@ -527,9 +565,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
     /**
      * Incoming transaction
      */
-    async CheckTx(
-        request: RequestCheckTx,
-    ): Promise<ResponseCheckTx> {
+    async CheckTx(request: RequestCheckTx): Promise<ResponseCheckTx> {
         const referenceTimestamp = Utils.getTimestampInSeconds();
         const perfMeasure = this.perf.start('CheckTx');
         this.checkTxLogger.info(
@@ -554,7 +590,8 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             const hexMicroblockHash = parsedMicroblock.getHash().encode();
 
             // perform early rejection of the microblock
-            const shouldBeEarlyRejected = this.earlyMicroblockRejectionService.shouldBeRejected(parsedMicroblock);
+            const shouldBeEarlyRejected =
+                this.earlyMicroblockRejectionService.shouldBeRejected(parsedMicroblock);
             if (shouldBeEarlyRejected) {
                 this.checkTxLogger.info(`Microblock ${hexMicroblockHash} rejected early`);
                 return {
@@ -566,7 +603,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
                     info: 'Microblock rejected early',
                     events: [],
                     codespace: 'app',
-                }
+                };
             }
 
             // if the microblock does not contain signature, reject
@@ -729,7 +766,9 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         const ts = cometParameters.blockTimestamp;
         const maxTxBytes = request.max_tx_bytes;
 
-        this.prepareProposalLogger.info(`PrepareProposal: height=${height}, nb_txs=${nbTxs}, ts=${ts}, request.max_tx_bytes=${maxTxBytes}`)
+        this.prepareProposalLogger.info(
+            `PrepareProposal: height=${height}, nb_txs=${nbTxs}, ts=${ts}, request.max_tx_bytes=${maxTxBytes}`,
+        );
         /*
         this.logger.info(
             `[ PrepareProposal - Height: ${cometParameters.blockHeight} ]  --------------------------------------------------------`,
@@ -739,18 +778,18 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         );
          */
 
-
         // Step 1: transaction decoding (and early rejection)
         const workingState = new GlobalState(this.getLevelDb(), this.getStorage());
         const txs = request.txs;
-        const microblocks: { tx: Uint8Array, feesInAtomics: number }[] = [];
+        const microblocks: { tx: Uint8Array; feesInAtomics: number }[] = [];
         for (const tx of txs) {
             try {
                 // decoding
                 const parsedMicroblock = Microblock.loadFromSerializedMicroblock(tx);
 
                 // early rejection
-                const shouldBeEarlyRejected = this.earlyMicroblockRejectionService.shouldBeRejected(parsedMicroblock);
+                const shouldBeEarlyRejected =
+                    this.earlyMicroblockRejectionService.shouldBeRejected(parsedMicroblock);
                 if (shouldBeEarlyRejected) {
                     this.prepareProposalLogger.info(
                         `Microblock ${parsedMicroblock.getHash().encode()} rejected early`,
@@ -782,26 +821,29 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
 
         // Step 2: microblock ordering based on gas in descending order
         const sortedMicroblocks = microblocks.sort((a, b) => {
-            return b.feesInAtomics - a.feesInAtomics
+            return b.feesInAtomics - a.feesInAtomics;
         });
 
         // Step 3: check and verify microblocks until max size is reached
         const proposedTxs: Uint8Array[] = [];
 
-
         // define the limits
         const protocolVariables = await workingState.getProtocolState();
         const maxBlockSize = protocolVariables.getMaximumBlockSizeInBytes();
-        const protocolLevelMaxMicroblocksPerBlock = protocolVariables.getProtocolVariables().maxMicroblocksPerBlock;
+        const protocolLevelMaxMicroblocksPerBlock =
+            protocolVariables.getProtocolVariables().maxMicroblocksPerBlock;
         const configLeveLMaxMicroblocksPerBlock = this.nodeConfig.getMaxMicroblocksPerBlock();
         let maxMicroblocksPerBlock =
-            (
-                // should be a positive, safe, strictly positive integer
-                Number.isInteger(configLeveLMaxMicroblocksPerBlock) &&
-                Number.isSafeInteger(configLeveLMaxMicroblocksPerBlock) &&
-                0 < configLeveLMaxMicroblocksPerBlock
-            ) ? configLeveLMaxMicroblocksPerBlock : protocolLevelMaxMicroblocksPerBlock;
-        maxMicroblocksPerBlock = Math.min(maxMicroblocksPerBlock, protocolLevelMaxMicroblocksPerBlock);
+            // should be a positive, safe, strictly positive integer
+            Number.isInteger(configLeveLMaxMicroblocksPerBlock) &&
+            Number.isSafeInteger(configLeveLMaxMicroblocksPerBlock) &&
+            0 < configLeveLMaxMicroblocksPerBlock
+                ? configLeveLMaxMicroblocksPerBlock
+                : protocolLevelMaxMicroblocksPerBlock;
+        maxMicroblocksPerBlock = Math.min(
+            maxMicroblocksPerBlock,
+            protocolLevelMaxMicroblocksPerBlock,
+        );
         const globalStateUpdater = GlobalStateUpdaterFactory.createGlobalStateUpdater();
 
         let currentBlockSizeInBytes = 0;
@@ -827,7 +869,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
 
             // we break the proposal creation early if this transaction would make the block exceeding
             // the max block size.
-            if ( currentBlockSizeInBytes + tx.length > maxBlockSize ) {
+            if (currentBlockSizeInBytes + tx.length > maxBlockSize) {
                 this.prepareProposalLogger.info(
                     `Block size limit reached. Stopping proposal creation with ${proposedTxs.length} transactions.`,
                 );
@@ -912,7 +954,9 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         const nbTxs = request.txs.length;
         const ts = cometParameters.blockTimestamp;
 
-        this.processProposalLogger.info(`ProcessProposal: height=${height}, nb_txs=${nbTxs}, ts=${ts}`)
+        this.processProposalLogger.info(
+            `ProcessProposal: height=${height}, nb_txs=${nbTxs}, ts=${ts}`,
+        );
 
         /*
         this.logger.info(
@@ -930,7 +974,8 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         const protocolVariables = await workingState.getProtocolState();
 
         // ... in number of microblocks per block
-        const protocolLevelMaxMicroblocksPerBlock = protocolVariables.getProtocolVariables().maxMicroblocksPerBlock;
+        const protocolLevelMaxMicroblocksPerBlock =
+            protocolVariables.getProtocolVariables().maxMicroblocksPerBlock;
         const mbsInBlock = request.txs.length;
         if (protocolLevelMaxMicroblocksPerBlock < mbsInBlock) {
             this.processProposalLogger.error(
@@ -953,7 +998,6 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
                 status: ResponseProcessProposal_ProposalStatus.REJECT,
             });
         }
-
 
         // proceed to the global state update
         const globalStateUpdater = GlobalStateUpdaterFactory.createGlobalStateUpdater();
@@ -1007,9 +1051,11 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
     }
 
     VerifyVoteExtension(request: RequestVerifyVoteExtension) {
-        return Promise.resolve(ResponseVerifyVoteExtension.create({
-            status: ResponseVerifyVoteExtension_VerifyStatus.ACCEPT
-        }));
+        return Promise.resolve(
+            ResponseVerifyVoteExtension.create({
+                status: ResponseVerifyVoteExtension_VerifyStatus.ACCEPT,
+            }),
+        );
     }
 
     async FinalizeBlock(request: RequestFinalizeBlock) {
@@ -1019,8 +1065,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         const nbTxs = request.txs.length;
         const ts = cometParameters.blockTimestamp;
 
-
-        this.finalizeLogger.info(`FinalizeBlock: height=${height}, nb_txs=${nbTxs}, ts=${ts}`)
+        this.finalizeLogger.info(`FinalizeBlock: height=${height}, nb_txs=${nbTxs}, ts=${ts}`);
         /*
         this.logger.info(
             `[ FinalizeBlock - Height: ${cometParameters.blockHeight} ]  --------------------------------------------------------`,
@@ -1110,8 +1155,8 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             validator_updates: validatorUpdate,
             consensus_param_updates: {
                 version: {
-                    app: APP_VERSION
-                }
+                    app: APP_VERSION,
+                },
             },
         });
     }
@@ -1143,8 +1188,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
                 if (res !== null) {
                     state.setNewDayTimestamp(0);
                 }
-            }
-            catch(err) {
+            } catch (err) {
                 this.logger.error(`removeExpiredDataFiles() failed: ${String(err)}`);
             }
         }
@@ -1195,12 +1239,14 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
 
         this.snapshotLogger.debug(`snapshot.getList(): ${list.length}`);
         list.forEach((object) =>
-            this.snapshotLogger.debug(JSON.stringify({
-                height: object.height,
-                format: object.format,
-                chunks: object.chunks,
-                hash: Utils.binaryFromHexa(object.hash),
-            })),
+            this.snapshotLogger.debug(
+                JSON.stringify({
+                    height: object.height,
+                    format: object.format,
+                    chunks: object.chunks,
+                    hash: Utils.binaryFromHexa(object.hash),
+                }),
+            ),
         );
 
         const snapshots: Snapshot[] = list.map((object) => {
@@ -1314,7 +1360,9 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             const seed = checkedMicroblock.getPreviousHash().toBytes().slice(8);
             const seedExists = await workingState.genesisSeedExists(seed);
             if (seedExists) {
-                throw new Error(`The genesis seed declared in the microblock has already been used`);
+                throw new Error(
+                    `The genesis seed declared in the microblock has already been used`,
+                );
             }
         }
     }

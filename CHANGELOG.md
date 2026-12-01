@@ -1,3 +1,10 @@
+## [1.6.36](https://github.com/Carmentis/carmentis-node/compare/v1.6.35...v1.6.36) (2026-12-01)
+
+
+### Bug Fixes
+
+* migrate validator indexes after genesis snapshot import ([2b752e6](https://github.com/Carmentis/carmentis-node/commit/2b752e66cbdf8f5ec09b3f6e97c7885e19942aa4))
+
 ## [1.6.35](https://github.com/Carmentis/carmentis-node/compare/v1.6.34...v1.6.35) (2026-12-01)
 
 
