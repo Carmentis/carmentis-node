@@ -1,3 +1,10 @@
+## [1.6.38](https://github.com/Carmentis/carmentis-node/compare/v1.6.37...v1.6.38) (2026-12-01)
+
+
+### Bug Fixes
+
+* snapshot format checked on OfferSnapshot() ([d8c373d](https://github.com/Carmentis/carmentis-node/commit/d8c373d75300e5ec9abd28cb709646a50405c36b))
+
 ## [1.6.37](https://github.com/Carmentis/carmentis-node/compare/v1.6.36...v1.6.37) (2026-12-01)
 
 
