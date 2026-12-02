@@ -1,3 +1,33 @@
+## [1.6.38](https://github.com/Carmentis/carmentis-node/compare/v1.6.37...v1.6.38) (2026-12-01)
+
+
+### Bug Fixes
+
+* snapshot format checked on OfferSnapshot() ([d8c373d](https://github.com/Carmentis/carmentis-node/commit/d8c373d75300e5ec9abd28cb709646a50405c36b))
+
+## [1.6.37](https://github.com/Carmentis/carmentis-node/compare/v1.6.36...v1.6.37) (2026-12-01)
+
+
+### Bug Fixes
+
+* fixed buffer sizes in SnapshotsManager.importDbFile() ([a7562ef](https://github.com/Carmentis/carmentis-node/commit/a7562ef926bae065673c8180453353c6f64dc743))
+
+## [1.6.36](https://github.com/Carmentis/carmentis-node/compare/v1.6.35...v1.6.36) (2026-12-01)
+
+
+### Bug Fixes
+
+* migrate validator indexes after genesis snapshot import ([2b752e6](https://github.com/Carmentis/carmentis-node/commit/2b752e66cbdf8f5ec09b3f6e97c7885e19942aa4))
+
+## [1.6.35](https://github.com/Carmentis/carmentis-node/compare/v1.6.34...v1.6.35) (2026-12-01)
+
+
+### Bug Fixes
+
+* better handling of StorageCleaner errors ([7edebf6](https://github.com/Carmentis/carmentis-node/commit/7edebf6ad38f7d81994ff0979c1b8d7d23ca607a))
+* fixed a regression on StorageCleaner and applied another workaround ([3eae962](https://github.com/Carmentis/carmentis-node/commit/3eae962833121324456bc848258b515e01a21498))
+* fixed Storage.writeTransactions() and StorageCleaner.removeExpiredDataFiles() ([a10d301](https://github.com/Carmentis/carmentis-node/commit/a10d30197b52f333b87bac3ad8b813ba94519737))
+
 ## [1.6.34](https://github.com/Carmentis/carmentis-node/compare/v1.6.33...v1.6.34) (2026-11-24)
 
 

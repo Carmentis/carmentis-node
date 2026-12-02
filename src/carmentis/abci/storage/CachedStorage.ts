@@ -1,7 +1,7 @@
 import { MicroblockReadingMode, Storage } from './Storage';
 import { Microblock, Utils } from '@cmts-dev/carmentis-sdk-core';
 import { CachedLevelDb } from '../database/CachedLevelDb';
-import { FileIdentifier } from '../types/FileIdentifier';
+import { FileIdentifier } from './FileIdentifier';
 import { IStorage } from './IStorage';
 import { getLogger } from '@logtape/logtape';
 import {LevelDbTable} from "../database/LevelDbTable";
@@ -39,8 +39,8 @@ export class CachedStorage implements IStorage {
 
         for (const dataFileEntry of dataFileEntries) {
             const dataFileKey = dataFileEntry.dataFileKey;
-            const fileIdentifier = dataFileKey.reduce((t, n) => t * 0x100 + n, 0);
-            if (fileIdentifier < dayTimestamp) {
+            const fileIdentifier = FileIdentifier.fromKey(dataFileKey);
+            if (fileIdentifier.getDayTimestamp() < dayTimestamp) {
                 await this.db.del(LevelDbTable.DATA_FILE, dataFileKey);
             }
         }
@@ -145,11 +145,11 @@ export class CachedStorage implements IStorage {
         );
         this.logger.debug(microblock.toString());
         this.logger.debug(`Showing details on serialized microblock: ${Microblock.loadFromSerializedMicroblock(serializedMicroblock).toString()}`);
-        const content = serializedMicroblock; //this.pendingTransactions[txId];
+        const content = serializedMicroblock;
         const size = content.length;
         const microblockHash = microblock.getHashAsBytes();
-        const fileIdentifier = Storage.getFileIdentifier(expirationDay, microblockHash);
-        const dbFileKey = new Uint8Array(Utils.intToByteArray(fileIdentifier, 4));
+        const fileIdentifier = FileIdentifier.fromExpirationDayAndHash(expirationDay, microblockHash);
+        const dbFileKey = fileIdentifier.getKey();
         const dataFileObject =
             (await this.db.getDataFileFromDataFileKey(dbFileKey)) || {
                 fileSize: 0,
@@ -157,12 +157,13 @@ export class CachedStorage implements IStorage {
             };
 
         // we add the transaction in the buffer
+        const id = fileIdentifier.getId();
         this.cachedSerializedMicroblockByHash.set(stringMicroblockHash, serializedMicroblock);
-        const cacheObject = this.contentToBeWritten.get(fileIdentifier);;
+        const cacheObject = this.contentToBeWritten.get(id);
         if (cacheObject !== undefined) {
             cacheObject.transactionsToWrite.push(serializedMicroblock);
         } else {
-            this.contentToBeWritten.set(fileIdentifier, {
+            this.contentToBeWritten.set(id, {
                 transactionsToWrite: [serializedMicroblock],
                 expectedFileSizeBeforeToWrite: dataFileObject.fileSize,
             });
@@ -170,7 +171,7 @@ export class CachedStorage implements IStorage {
 
         // update the microblock storage information
         await this.db.putMicroblockStorage(microblockHash, {
-            fileIdentifier,
+            fileIdentifier: id,
             offset: dataFileObject.fileSize,
             size,
         });
@@ -189,8 +190,8 @@ export class CachedStorage implements IStorage {
 
     createSavepoint() {
         const lengthByFileIdentifier = new Map<number, number>();
-        for (const [fileIdentifier, content] of this.contentToBeWritten) {
-            lengthByFileIdentifier.set(fileIdentifier, content.transactionsToWrite.length);
+        for (const [id, content] of this.contentToBeWritten) {
+            lengthByFileIdentifier.set(id, content.transactionsToWrite.length);
         }
         this.savepoint = {
             lengthByFileIdentifier,
@@ -209,9 +210,9 @@ export class CachedStorage implements IStorage {
     rollback() {
         if (this.savepoint === null) throw new Error(`no savepoint to roll back to`);
         const { lengthByFileIdentifier, microblockHashes } = this.savepoint;
-        for (const [fileIdentifier, content] of [...this.contentToBeWritten]) {
-            const previousLength = lengthByFileIdentifier.get(fileIdentifier);
-            if (previousLength === undefined) this.contentToBeWritten.delete(fileIdentifier);
+        for (const [id, content] of [...this.contentToBeWritten]) {
+            const previousLength = lengthByFileIdentifier.get(id);
+            if (previousLength === undefined) this.contentToBeWritten.delete(id);
             else content.transactionsToWrite.length = previousLength;
         }
         for (const hash of [...this.cachedSerializedMicroblockByHash.keys()]) {
@@ -230,10 +231,11 @@ export class CachedStorage implements IStorage {
         this.logger.debug(`flushing ${this.contentToBeWritten.size} entries to disk`);
 
         // write transactions
-        for (const [fileIdentifier, cacheObject] of this.contentToBeWritten) {
+        for (const [id, cacheObject] of this.contentToBeWritten) {
+            const fileIdentifier = new FileIdentifier(id);
             const expectedFileSizeBeforeToWrite = cacheObject.expectedFileSizeBeforeToWrite;
             const transactionsToBeWritten = cacheObject.transactionsToWrite;
-            this.logger.debug(`flushing data for fileIdentifier ${Utils.numberToHexa(fileIdentifier, 8)}`);
+            this.logger.debug(`flushing data for fileIdentifier ${fileIdentifier.getIdAsHexa()}`);
             await this.storage.writeTransactions(
                 fileIdentifier,
                 expectedFileSizeBeforeToWrite,
@@ -246,13 +248,14 @@ export class CachedStorage implements IStorage {
     }
 
     getFilePath(fileIdentifier: FileIdentifier): string {
-        return this.storage.getFilePath(fileIdentifier);
+        return fileIdentifier.getFilePath(this.storage.getPath());
     }
 
     getPendingTransactionsByFileIdentifier(fileIdentifier: FileIdentifier) {
-        const bufferedTransactions = this.contentToBeWritten.get(fileIdentifier);
+        const id = fileIdentifier.getId();
+        const bufferedTransactions = this.contentToBeWritten.get(id);
         if (bufferedTransactions === undefined) {
-            this.logger.debug("No pending transactions for fileIdentifier " + fileIdentifier + " found in cache")
+            this.logger.debug(`No pending transactions for fileIdentifier ${id} found in cache`);
             return undefined;
         }
         return bufferedTransactions.transactionsToWrite;

@@ -1,6 +1,8 @@
 import { open } from 'node:fs/promises';
 import { getLogger } from '@logtape/logtape';
 import { Utils } from '@cmts-dev/carmentis-sdk-core';
+import { FileIdentifier } from '../storage/FileIdentifier';
+import { MicroblockStorageObject } from '../types/MicroblockStorageObject';
 
 const CHUNK_HEIGHT_LENGTH = 6;
 const CHUNK_COUNT_LENGTH = 4;
@@ -82,7 +84,7 @@ export class SnapshotChunksFile {
      */
     async processChunk(
         index: number,
-        callback: (fileIdentifier: number, offset: number, size: number) => Promise<void>,
+        callback: (obj: MicroblockStorageObject) => Promise<void>,
     ) {
         const info = await this.getInformation();
         this.logger.info(`processing chunk index = ${index}, file = ${this.filePath}, height = ${info.height}, chunksCount = ${info.chunksCount}, fileSize = ${info.fileSize}`);
@@ -106,8 +108,8 @@ export class SnapshotChunksFile {
         // read the chunk records
         for (; pointer < maxPointer; pointer += CHUNK_RECORD_LENGTH) {
             await handle.read(buffer, 0, CHUNK_RECORD_LENGTH, pointer);
-            const { fileIdentifier, offset, size } = SnapshotChunksFile.decodeChunkRecord(buffer);
-            await callback(fileIdentifier, offset, size);
+            const obj = SnapshotChunksFile.decodeChunkRecord(buffer);
+            await callback(obj);
         }
         await handle.close();
     }
@@ -115,11 +117,11 @@ export class SnapshotChunksFile {
     /**
      * Encodes a chunk record.
      */
-    static encodeChunkRecord(fileIdentifier: number, offset: number, size: number) {
+    static encodeChunkRecord(fileIdentifier: FileIdentifier, offset: number, size: number) {
         const record = new Uint8Array(CHUNK_RECORD_LENGTH);
 
         record.set(
-            new Uint8Array(Utils.intToByteArray(fileIdentifier, CHUNK_FILE_IDENTIFIER_LENGTH)),
+            new Uint8Array(Utils.intToByteArray(fileIdentifier.getId(), CHUNK_FILE_IDENTIFIER_LENGTH)),
             0,
         );
         record.set(
@@ -137,13 +139,14 @@ export class SnapshotChunksFile {
     /**
      * Decodes a chunk record.
      */
-    static decodeChunkRecord(record: Uint8Array) {
+    static decodeChunkRecord(record: Uint8Array): MicroblockStorageObject {
         let pointer = 0;
-        const fileIdentifier = this.readSubsetOfBinaryAsInt(
+        const id = this.readSubsetOfBinaryAsInt(
             record,
             pointer,
             (pointer += CHUNK_FILE_IDENTIFIER_LENGTH),
         );
+        const fileIdentifier = new FileIdentifier(id);
         const offset = this.readSubsetOfBinaryAsInt(
             record,
             pointer,
