@@ -1,3 +1,10 @@
+## [1.7.1](https://github.com/Carmentis/carmentis-node/compare/v1.7.0...v1.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* added DB schema export; updated db.ts to match what is actually used ([752f2bf](https://github.com/Carmentis/carmentis-node/commit/752f2bf2fad6d00fe8e66c84c7e206ef155aed5d))
+
 # [1.7.0](https://github.com/Carmentis/carmentis-node/compare/v1.6.38...v1.7.0) (2026-12-07)
 
 
