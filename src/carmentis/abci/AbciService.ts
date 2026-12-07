@@ -167,7 +167,11 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             dbStoragePath,
             microblocksStoragePath,
             snapshotStoragePath,
+            dbSchemasFilePath,
         } = this.nodeConfig.getStoragePaths();
+
+        // export the DB JSON schemas (not used internally but useful for the CLI)
+        await LevelDb.exportSchemas(dbSchemasFilePath);
 
         // instantiate the genesis runoff path if specified
         if (this.nodeConfig.isGenesisRunoffFilePathSpecified()) {

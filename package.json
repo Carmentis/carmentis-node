@@ -43,6 +43,7 @@
         "@nestjs/schedule": "^6.1.1",
         "@nestjs/websockets": "^11",
         "@noble/secp256k1": "^3.0.0",
+        "@valibot/to-json-schema": "^1.8.0",
         "abstract-level": "^3.1.1",
         "cbor-x": "^1.6.4",
         "get-port": "^7.2.0",

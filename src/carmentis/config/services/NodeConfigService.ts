@@ -152,12 +152,18 @@ export class NodeConfigService implements OnModuleInit {
             specifiedPaths.storage_relative_genesis_snapshot_file,
         );
 
+        const dbSchemasFilePath = join(
+            rootStoragePath,
+            specifiedPaths.storage_relative_db_schemas_file,
+        );
+
         return {
             rootStoragePath,
             snapshotStoragePath,
             dbStoragePath,
             microblocksStoragePath,
             genesisSnapshotFilePath,
+            dbSchemasFilePath,
         };
     }
 
