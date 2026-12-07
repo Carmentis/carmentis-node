@@ -1,3 +1,10 @@
+# [1.7.0](https://github.com/Carmentis/carmentis-node/compare/v1.6.38...v1.7.0) (2026-12-07)
+
+
+### Features
+
+* bump of SDK core 1.18 for supporting SLH ([5bae8ce](https://github.com/Carmentis/carmentis-node/commit/5bae8ce51dd47c5b5b39abc0bcae25834fb8c0c8))
+
 ## [1.6.38](https://github.com/Carmentis/carmentis-node/compare/v1.6.37...v1.6.38) (2026-12-01)
 
 
