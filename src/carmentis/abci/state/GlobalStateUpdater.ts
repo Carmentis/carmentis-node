@@ -945,6 +945,22 @@ export class GlobalStateUpdater {
         for (const [sectionIndex, section] of microblock.getAllSections().entries()) {
             const sectionType = section.type;
 
+            // check public key rotation (the public key of the first microblock is handled with the account creation)
+            if (sectionType === SectionType.ACCOUNT_PUBLIC_KEY && microblock.getHeight() > 1) {
+                const accountId = accountVb.getId();
+                // the previous key is read from the stored state of the account, which is only updated after all
+                // checks (the microblock itself has been verified against this previous key)
+                const previousPublicKey = await globalState.getAccountPublicKeyByAccountId(accountId);
+                const previousKeyBytes = await previousPublicKey.getPublicKeyAsBytes();
+                const newKeyBytes = section.publicKey;
+                if (!Utils.binaryIsEqual(previousKeyBytes, newKeyBytes)) {
+                    this.logger.debug(`Rotating the public key of account ${Utils.binaryToHexa(accountId)}`);
+                    await accountManager.checkPublicKeyAvailabilityOrFail(newKeyBytes);
+                    await accountManager.deleteAccountByPublicKey(previousKeyBytes);
+                    await accountManager.saveAccountByPublicKey(accountId, newKeyBytes);
+                }
+            }
+
             // check account creation
             if (sectionType === SectionType.ACCOUNT_CREATION) {
                 // extract data from the account creation section
