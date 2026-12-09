@@ -167,7 +167,11 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             dbStoragePath,
             microblocksStoragePath,
             snapshotStoragePath,
+            dbSchemasFilePath,
         } = this.nodeConfig.getStoragePaths();
+
+        // export the DB JSON schemas (not used internally but useful for the CLI)
+        await LevelDb.exportSchemas(dbSchemasFilePath);
 
         // instantiate the genesis runoff path if specified
         if (this.nodeConfig.isGenesisRunoffFilePathSpecified()) {
@@ -1148,17 +1152,17 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             },
         }));
 
-        return ResponseFinalizeBlock.create({
+        const consensusParamsUpdate = globalStateUpdater.getCometConsensusParamsUpdate();
+
+        const finalizeBlockResponse: ResponseFinalizeBlock = {
             tx_results: txResults,
             app_hash: appHash,
             events: [],
             validator_updates: validatorUpdate,
-            consensus_param_updates: {
-                version: {
-                    app: APP_VERSION,
-                },
-            },
-        });
+            consensus_param_updates: consensusParamsUpdate !== null ? consensusParamsUpdate : undefined,
+        };
+
+        return ResponseFinalizeBlock.create(finalizeBlockResponse);
     }
 
     async Commit(request: RequestCommit) {

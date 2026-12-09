@@ -1,3 +1,38 @@
+## [1.8.1](https://github.com/Carmentis/carmentis-node/compare/v1.8.0...v1.8.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* added a missing path to SimulatedCometNode ([ad7d33a](https://github.com/Carmentis/carmentis-node/commit/ad7d33ad46e3e8c8836b76113e00b55da747542e))
+
+# [1.8.0](https://github.com/Carmentis/carmentis-node/compare/v1.7.2...v1.8.0) (2026-12-09)
+
+
+### Features
+
+* supporting the new PROTOCOL_CONSENSUS_PARAMETERS section; fixed negative-looking expirationDay ([d9d01ee](https://github.com/Carmentis/carmentis-node/commit/d9d01ee388ee0e3727ff7280c146a927766814b2))
+
+## [1.7.2](https://github.com/Carmentis/carmentis-node/compare/v1.7.1...v1.7.2) (2026-12-08)
+
+
+### Bug Fixes
+
+* re-index accounts on public key rotation ([4b3b3f6](https://github.com/Carmentis/carmentis-node/commit/4b3b3f6a028ab534a71c87c9513ec9ebfd38942f))
+
+## [1.7.1](https://github.com/Carmentis/carmentis-node/compare/v1.7.0...v1.7.1) (2026-12-07)
+
+
+### Bug Fixes
+
+* added DB schema export; updated db.ts to match what is actually used ([752f2bf](https://github.com/Carmentis/carmentis-node/commit/752f2bf2fad6d00fe8e66c84c7e206ef155aed5d))
+
+# [1.7.0](https://github.com/Carmentis/carmentis-node/compare/v1.6.38...v1.7.0) (2026-12-07)
+
+
+### Features
+
+* bump of SDK core 1.18 for supporting SLH ([5bae8ce](https://github.com/Carmentis/carmentis-node/commit/5bae8ce51dd47c5b5b39abc0bcae25834fb8c0c8))
+
 ## [1.6.38](https://github.com/Carmentis/carmentis-node/compare/v1.6.37...v1.6.38) (2026-12-01)
 
 

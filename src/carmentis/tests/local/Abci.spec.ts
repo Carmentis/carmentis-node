@@ -42,8 +42,9 @@ import {
     CometBFTPublicKeyConverter,
     BlockchainUtils,
     FeesCalculationFormulaFactory,
-    NetworkProvider, ProviderFactory,
-} from '../carmentis-sdk-core/src/carmentis-sdk-core';
+    NetworkProvider,
+    ProviderFactory,
+} from '@cmts-dev/carmentis-sdk-core';
 import { CheckTxType } from '../../../proto/tendermint/abci/types';
 import {describe, it, expect, beforeAll, afterAll} from 'vitest'
 import { undefined } from 'valibot';
@@ -87,6 +88,7 @@ describe('Abci', () => {
             storage_relative_db_folder: 'db',
             storage_relative_microblocks_folder: 'microblocks',
             storage_relative_genesis_snapshot_file: 'genesis_snapshot.json',
+            storage_relative_db_schemas_file: 'db_schemas.json',
         },
         genesis: {
             private_key: {

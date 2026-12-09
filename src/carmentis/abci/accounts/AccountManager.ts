@@ -357,6 +357,18 @@ export class AccountManager {
     }
 
     /**
+     * Removes the association between a public key and its account (e.g. after a key rotation),
+     * which makes the public key available again.
+     *
+     * @param publicKey - The public key to dissociate
+     */
+    async deleteAccountByPublicKey(publicKey: Uint8Array): Promise<void> {
+        const keyHash = NodeCrypto.Hashes.sha256AsBinary(publicKey);
+        this.logger.debug(`Removing association of hashed public key ${Utils.binaryToHexa(keyHash)}`);
+        await this.db.del(LevelDbTable.ACCOUNT_BY_PUBLIC_KEY, keyHash);
+    }
+
+    /**
      * Loads an account hash by its public key hash.
      *
      * @param keyHash - The hash of the public key

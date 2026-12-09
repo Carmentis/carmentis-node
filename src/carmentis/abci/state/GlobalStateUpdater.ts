@@ -11,9 +11,6 @@ import {
     ProtocolVb,
     SectionType,
     Utils,
-    AccountEscrowSettlementSection,
-    EscrowParameters,
-    LockType,
     ValidatorNodeCometbftPublicKeyDeclarationSection,
     ValidatorNodeVb,
     ValidatorNodeVotingPowerUpdateSection,
@@ -24,7 +21,7 @@ import {
     ChainReference,
     ChainReferenceType,
     EncoderFactory,
-    SectionLabel,
+    ProtocolConsensusParams,
 } from '@cmts-dev/carmentis-sdk-core';
 import { CometBFTPublicKeyConverter } from '../CometBFTPublicKeyConverter';
 import { getLogger } from '@logtape/logtape';
@@ -40,6 +37,7 @@ import { ValidatorSet } from '../types/valibot/db/db';
 import { CometValidatorSetUpdate } from '../types/ValidatorSetUpdate';
 import { FeesDispatcher } from '../accounts/FeesDispatcher';
 import { CometBFTUtils } from '../CometBFTUtils';
+import { ConsensusParams } from 'src/proto/tendermint/types/params';
 
 const ABCI_TO_COMET_KEY_TYPE_MAPPING: Record<string, string> = {
     'tendermint/PubKeyEd25519': 'ed25519',
@@ -52,6 +50,9 @@ export class GlobalStateUpdater {
 
     // map of validator set updates
     private validatorSetUpdates: CometValidatorSetUpdate[] = [];
+
+    // consensus parameters update
+    private consensusParamsUpdate: ProtocolConsensusParams | null = null;
 
     // we use these values for statistics purpose
     private newObjectCounts = Array(CHAIN.N_VIRTUAL_BLOCKCHAINS).fill(0);
@@ -444,7 +445,12 @@ export class GlobalStateUpdater {
     }
 
     private async handleProtocolUpdate(virtualBlockchain: ProtocolVb, microblock: Microblock) {
-        // we currently have nothing to do with the protocol virtual blockchain state,
+        for (const section of microblock.getAllSections()) {
+            const sectionType = section.type;
+            if (sectionType === SectionType.PROTOCOL_CONSENSUS_PARAMETERS) {
+                this.consensusParamsUpdate = section.params;
+            }
+        }
     }
 
     /**
@@ -766,6 +772,10 @@ export class GlobalStateUpdater {
         return this.validatorSetUpdates;
     }
 
+    getCometConsensusParamsUpdate(): ConsensusParams | null {
+        return this.consensusParamsUpdate;
+    }
+
     private async storeBlockInformationInBuffer(
         state: GlobalState,
         height: number,
@@ -944,6 +954,22 @@ export class GlobalStateUpdater {
 
         for (const [sectionIndex, section] of microblock.getAllSections().entries()) {
             const sectionType = section.type;
+
+            // check public key rotation (the public key of the first microblock is handled with the account creation)
+            if (sectionType === SectionType.ACCOUNT_PUBLIC_KEY && microblock.getHeight() > 1) {
+                const accountId = accountVb.getId();
+                // the previous key is read from the stored state of the account, which is only updated after all
+                // checks (the microblock itself has been verified against this previous key)
+                const previousPublicKey = await globalState.getAccountPublicKeyByAccountId(accountId);
+                const previousKeyBytes = await previousPublicKey.getPublicKeyAsBytes();
+                const newKeyBytes = section.publicKey;
+                if (!Utils.binaryIsEqual(previousKeyBytes, newKeyBytes)) {
+                    this.logger.debug(`Rotating the public key of account ${Utils.binaryToHexa(accountId)}`);
+                    await accountManager.checkPublicKeyAvailabilityOrFail(newKeyBytes);
+                    await accountManager.deleteAccountByPublicKey(previousKeyBytes);
+                    await accountManager.saveAccountByPublicKey(accountId, newKeyBytes);
+                }
+            }
 
             // check account creation
             if (sectionType === SectionType.ACCOUNT_CREATION) {
