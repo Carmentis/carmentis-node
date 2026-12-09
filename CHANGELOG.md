@@ -1,3 +1,10 @@
+# [1.8.0](https://github.com/Carmentis/carmentis-node/compare/v1.7.2...v1.8.0) (2026-12-09)
+
+
+### Features
+
+* supporting the new PROTOCOL_CONSENSUS_PARAMETERS section; fixed negative-looking expirationDay ([d9d01ee](https://github.com/Carmentis/carmentis-node/commit/d9d01ee388ee0e3727ff7280c146a927766814b2))
+
 ## [1.7.2](https://github.com/Carmentis/carmentis-node/compare/v1.7.1...v1.7.2) (2026-12-08)
 
 
