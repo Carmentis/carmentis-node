@@ -450,3 +450,79 @@ describe('Application ledger virtual blockchains', () => {
         expect((await fresh.loadApplicationLedgerVirtualBlockchain(Hash.from(ledgerId))).getHeight()).toBe(2);
     });
 });
+
+// ---------------------------------------------------------------------------------------------------------------
+describe('Account public key rotation', () => {
+    const loadAccount = (id: Hash) => node.state.loadAccountVirtualBlockchain(id);
+
+    async function keySections(sk: Secp256k1PrivateSignatureKey, to: Uint8Array): Promise<Sections> {
+        const pk = await sk.getPublicKey();
+        return [
+            { type: SectionType.ACCOUNT_PUBLIC_KEY, publicKey: await pk.getPublicKeyAsBytes(), schemeId: pk.getSignatureSchemeId() },
+            { type: SectionType.ACCOUNT_TRANSFER, account: to, amount: CMTS(1), publicReference: '', privateReference: '' },
+        ];
+    }
+
+    const accountByKey = async (sk: Secp256k1PrivateSignatureKey) =>
+        Utils.binaryToHexa(await node.state.getAccountManager().loadAccountByPublicKey(await sk.getPublicKey()));
+
+    async function rotate(account: TestAccount, newSk: Secp256k1PrivateSignatureKey, other: TestAccount) {
+        const { serialized } = await append(loadAccount, account.id, await keySections(newSk, other.id), account);
+        await accepted(serialized);
+        return { id: account.id, sk: newSk } as TestAccount;
+    }
+
+    it('re-indexes the account under its new key and drops the old key', async () => {
+        const account = await newAccount();
+        const other = await newAccount(0);
+        const oldSk = account.sk as Secp256k1PrivateSignatureKey;
+        const newSk = Secp256k1PrivateSignatureKey.gen();
+
+        await rotate(account, newSk, other);
+
+        expect(await accountByKey(newSk)).toBe(Utils.binaryToHexa(account.id));
+        await expect(accountByKey(oldSk)).rejects.toThrow('unknown account key hash');
+        const vbKey = await node.state.getAccountPublicKeyByAccountId(account.id);
+        expect(Utils.binaryToHexa(await vbKey.getPublicKeyAsBytes()))
+            .toBe(Utils.binaryToHexa(await (await newSk.getPublicKey()).getPublicKeyAsBytes()));
+    });
+
+    it('only accepts microblocks signed with the new key after a rotation', async () => {
+        const account = await newAccount();
+        const other = await newAccount(0);
+        const rotated = await rotate(account, Secp256k1PrivateSignatureKey.gen(), other);
+        const transfer: Sections = [
+            { type: SectionType.ACCOUNT_TRANSFER, account: other.id, amount: CMTS(1), publicReference: '', privateReference: '' },
+        ];
+
+        const signedWithOldKey = await append(loadAccount, account.id, transfer, account);
+        await rejected(signedWithOldKey.serialized, [account.id, other.id]);
+
+        const signedWithNewKey = await append(loadAccount, account.id, transfer, rotated);
+        await accepted(signedWithNewKey.serialized);
+    });
+
+    it('rejects a rotation to a key used by another account and leaves the index untouched', async () => {
+        const account = await newAccount();
+        const other = await newAccount(0);
+        const { serialized } = await append(
+            loadAccount, account.id, await keySections(other.sk as Secp256k1PrivateSignatureKey, other.id), account,
+        );
+
+        const error = await rejected(serialized, [account.id, other.id]);
+        expect(String(error)).toContain('public key already in use');
+        expect(await accountByKey(account.sk as Secp256k1PrivateSignatureKey)).toBe(Utils.binaryToHexa(account.id));
+        expect(await accountByKey(other.sk as Secp256k1PrivateSignatureKey)).toBe(Utils.binaryToHexa(other.id));
+    });
+
+    it('frees the old key, which can then be used to create a new account', async () => {
+        const account = await newAccount();
+        const other = await newAccount(0);
+        const oldSk = account.sk as Secp256k1PrivateSignatureKey;
+        await rotate(account, Secp256k1PrivateSignatureKey.gen(), other);
+
+        const { serialized, account: reused } = await buildAccountCreation(node, issuer, CMTS(1), { publicKeyOf: oldSk });
+        await accepted(serialized);
+        expect(await accountByKey(oldSk)).toBe(Utils.binaryToHexa(reused.id));
+    });
+});

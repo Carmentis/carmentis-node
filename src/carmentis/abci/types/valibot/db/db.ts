@@ -23,10 +23,12 @@ export const DataFileSchema = v.object({
 export type DataFile = v.InferOutput<typeof DataFileSchema>;
 
 // (0x02) VB_RADIX - VbRadix
+// not CBOR-encoded
 export const VbRadixSchema = v.object({});
 export type VbRadix = v.InferOutput<typeof VbRadixSchema>;
 
 // (0x03) TOKEN_RADIX - TokenRadix
+// not CBOR-encoded
 export const TokenRadixSchema = v.object({});
 export type TokenRadix = v.InferOutput<typeof TokenRadixSchema>;
 
@@ -87,10 +89,12 @@ export const AccountByPublicKeySchema = v.object({
 export type AccountByPublicKey = v.InferOutput<typeof AccountByPublicKeySchema>;
 
 // (0x0d) ACCOUNTS_WITH_VESTING_LOCKS - AccountsWithVestingLocks
+// not CBOR-encoded
 export const AccountsWithVestingLocksSchema = v.object({});
 export type AccountsWithVestingLocks = v.InferOutput<typeof AccountsWithVestingLocksSchema>;
 
 // (0x0e) ACCOUNTS_WITH_STAKING_LOCKS - AccountsWithStakingLocks
+// not CBOR-encoded
 export const AccountsWithStakingLocksSchema = v.object({});
 export type AccountsWithStakingLocks = v.InferOutput<typeof AccountsWithStakingLocksSchema>;
 
@@ -113,13 +117,21 @@ export const ValidatorSetSchema = v.object({
 export type ValidatorSet = v.InferOutput<typeof ValidatorSetSchema>;
 
 // (0x11) MERKLE_NODE - MerkleNode
-export const MerkleNodeSchema = v.object({
-    nodeHash: uint8array(),
-});
+// not CBOR-encoded
+export const MerkleNodeSchema = v.object({});
 export type MerkleNode = v.InferOutput<typeof MerkleNodeSchema>;
 
-// (0x13) VALIDATOR_NODE_INDEX - ValidatorNodeIndex
-export const ValidatorNodeIndexSchema = v.object({
-    // no payload - just used as an index of virtual blockchains
-});
-export type ValidatorNodeIndex = v.InferOutput<typeof ValidatorNodeIndexSchema>;
+// (0x12) GENESIS_SEED - GenesisSeed
+// not CBOR-encoded
+export const GenesisSeedSchema = uint8array();
+export type GenesisSeed = v.InferOutput<typeof GenesisSeedSchema>;
+
+// (0x13) VALIDATOR_INDEX - ValidatorIndex
+// not CBOR-encoded
+export const ValidatorIndexSchema = v.object({});
+export type ValidatorIndex = v.InferOutput<typeof ValidatorIndexSchema>;
+
+// (0x14) COMET_KEY_INDEX - CometKeyIndex
+// not CBOR-encoded
+export const CometKeyIndexSchema = uint8array();
+export type CometKeyIndex = v.InferOutput<typeof CometKeyIndexSchema>;

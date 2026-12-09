@@ -1,5 +1,8 @@
+import fs from 'node:fs/promises';
 import { Level } from 'level';
 import { CHAIN, Utils } from '@cmts-dev/carmentis-sdk-core';
+import * as v from 'valibot';
+import { toJsonSchema } from '@valibot/to-json-schema';
 import { LevelQueryIteratorOptions, LevelQueryResponseType } from './DbInterface';
 import { getLogger } from '@logtape/logtape';
 import { AbstractSublevel } from 'abstract-level/types/abstract-sublevel';
@@ -7,6 +10,7 @@ import { ChainInformation } from '../types/valibot/db/db';
 import { NodeEncoder } from '../NodeEncoder';
 import { AbstractLevelDb } from './AbstractLevelDb';
 import { ChainInformationIndex, LevelDbTable } from './LevelDbTable';
+import { RootDbSchema } from './RootDbSchema';
 
 export class LevelDb extends AbstractLevelDb {
     private db: Level<Uint8Array, Uint8Array>;
@@ -34,6 +38,50 @@ export class LevelDb extends AbstractLevelDb {
         if (!this.db.supports.implicitSnapshots) {
             throw new Error(`This LevelDB implementation does not support implicit snapshots`);
         }
+    }
+
+    static async exportSchemas(path: string) {
+        this.logger.info(`Exporting DB schemas to '${path}'`);
+        const list = [];
+        for (const [name, table] of Object.entries(RootDbSchema)) {
+            let valueSchema;
+            try {
+                if (!table.cborEncoding) {
+                    valueSchema = null;
+                } else {
+                    valueSchema = LevelDb.schemaToJson(table.value);
+                }
+            }
+            catch {
+                // some table schemas using variants cannot be exported
+                valueSchema = null;
+            }
+
+            // failing to export a key schema is an actual error
+            const keySchema = LevelDb.schemaToJson(table.key);
+
+            list.push({
+                name,
+                id: table.id,
+                key: keySchema,
+                cborEncoding: table.cborEncoding,
+                value: valueSchema,
+            });
+        }
+        await fs.writeFile(path, JSON.stringify(list, null, 2));
+    }
+
+    static schemaToJson(schema: v.BaseSchema<unknown, unknown, v.BaseIssue<unknown>>) {
+        return toJsonSchema(schema, {
+            overrideSchema(context) {
+                if (context.valibotSchema.type === 'instance') {
+                    return {
+                        type: 'string',
+                        'x-carmentis-type': 'uint8array',
+                    };
+                }
+            },
+        });
     }
 
     /**
