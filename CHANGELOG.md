@@ -1,3 +1,10 @@
+## [1.8.1](https://github.com/Carmentis/carmentis-node/compare/v1.8.0...v1.8.1) (2026-12-09)
+
+
+### Bug Fixes
+
+* added a missing path to SimulatedCometNode ([ad7d33a](https://github.com/Carmentis/carmentis-node/commit/ad7d33ad46e3e8c8836b76113e00b55da747542e))
+
 # [1.8.0](https://github.com/Carmentis/carmentis-node/compare/v1.7.2...v1.8.0) (2026-12-09)
 
 
