@@ -1152,17 +1152,17 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
             },
         }));
 
-        return ResponseFinalizeBlock.create({
+        const consensusParamsUpdate = globalStateUpdater.getCometConsensusParamsUpdate();
+
+        const finalizeBlockResponse: ResponseFinalizeBlock = {
             tx_results: txResults,
             app_hash: appHash,
             events: [],
             validator_updates: validatorUpdate,
-            consensus_param_updates: {
-                version: {
-                    app: APP_VERSION,
-                },
-            },
-        });
+            consensus_param_updates: consensusParamsUpdate !== null ? consensusParamsUpdate : undefined,
+        };
+
+        return ResponseFinalizeBlock.create(finalizeBlockResponse);
     }
 
     async Commit(request: RequestCommit) {
