@@ -99,7 +99,7 @@ export const ConfigSchema = v.object({
         storage_relative_db_folder: v.fallback(v.string(), 'db'),
         storage_relative_microblocks_folder: v.fallback(v.string(), 'microblocks'),
         storage_relative_genesis_snapshot_file: v.fallback(v.string(), 'genesis_snapshot.json'),
-        storage_relative_db_schemas_file:  v.fallback(v.string(), 'db_schemas.json'),
+        storage_relative_db_schemas_file: v.fallback(v.string(), 'db_schemas.json'),
     }),
     logs: v.optional(
         v.object({
