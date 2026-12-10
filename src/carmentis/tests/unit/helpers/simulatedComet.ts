@@ -116,6 +116,7 @@ export class SimulatedCometNode {
                 storage_relative_db_folder: 'db',
                 storage_relative_microblocks_folder: 'microblocks',
                 storage_relative_genesis_snapshot_file: 'genesis_snapshot.json',
+                storage_relative_db_schemas_file: 'db_schemas.json',
             },
             // the runoff of the repository: issuer, foundation organization, protocol and genesis validator node
             genesis: { runoffFilePath: GENESIS_RUNOFF_PATH, private_key: { sk: 'unused (see KMS stub)' } },
