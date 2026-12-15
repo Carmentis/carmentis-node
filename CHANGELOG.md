@@ -1,3 +1,10 @@
+# [2.1.0](https://github.com/Carmentis/carmentis-node/compare/v2.0.0...v2.1.0) (2026-12-15)
+
+
+### Features
+
+* proto upgrade for Comet 0.40.1 ([fcd3d31](https://github.com/Carmentis/carmentis-node/commit/fcd3d3113c452448e174280610d7c059b7dc68af))
+
 # [2.0.0](https://github.com/Carmentis/carmentis-node/compare/v1.8.1...v2.0.0) (2026-12-10)
 
 
