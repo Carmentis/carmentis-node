@@ -374,8 +374,8 @@ describe('Application ledger virtual blockchains', () => {
         const ledgerId = await createLedger(owner, appId);
         const { serialized } = await append(loadLedger, ledgerId, [
             { type: SectionType.APP_LEDGER_ACTOR_CREATION, id: 0, actorType: 0, name: 'alice' },
-            { type: SectionType.APP_LEDGER_CHANNEL_CREATION, id: 0, isPrivate: false, creatorId: 0, name: 'public' },
-            { type: SectionType.APP_LEDGER_PUBLIC_CHANNEL_DATA, channelId: 0, data: new Uint8Array([1, 2, 3]) },
+            { type: SectionType.APP_LEDGER_CHANNEL_CREATION, id: 0, isPrivate: false, creatorId: 0, name: 'public', channelKeyDerivationId: 0, sectionKeyDerivationId: 0, encryptionSchemeId: 0 },
+            { type: SectionType.APP_LEDGER_PUBLIC_CHANNEL_DATA, channelId: 0, merkleRootHash: new Uint8Array(32), data: new Uint8Array([1, 2, 3]) },
         ], owner);
         await accepted(serialized);
         expect((await loadLedger(Hash.from(ledgerId))).getHeight()).toBe(2);

@@ -326,7 +326,7 @@ export class SimulatedCometNode {
             [
                 { type: SectionType.APP_LEDGER_CREATION, applicationId: appId },
                 { type: SectionType.APP_LEDGER_ACTOR_CREATION, id: 0, actorType: 0, name: 'owner' },
-                { type: SectionType.APP_LEDGER_CHANNEL_CREATION, id: 0, isPrivate: false, creatorId: 0, name: 'public' },
+                { type: SectionType.APP_LEDGER_CHANNEL_CREATION, id: 0, isPrivate: false, creatorId: 0, name: 'public', channelKeyDerivationId: 0, sectionKeyDerivationId: 0, encryptionSchemeId: 0 },
             ],
             owner, timestamp,
         );
@@ -335,7 +335,7 @@ export class SimulatedCometNode {
     /** a data publication on the public channel of a ledger created by ledgerCreation() */
     ledgerData(ledgerId: Uint8Array, owner: TestAccount, payload: Uint8Array, timestamp?: number) {
         return this.ledgerMicroblock(ledgerId, [
-            { type: SectionType.APP_LEDGER_PUBLIC_CHANNEL_DATA, channelId: 0, data: payload },
+            { type: SectionType.APP_LEDGER_PUBLIC_CHANNEL_DATA, channelId: 0, merkleRootHash: new Uint8Array(32), data: payload },
         ], owner, timestamp);
     }
 
