@@ -41,6 +41,7 @@ import { ConsensusParams } from 'src/proto/tendermint/types/params';
 
 const ABCI_TO_COMET_KEY_TYPE_MAPPING: Record<string, string> = {
     'tendermint/PubKeyEd25519': 'ed25519',
+    'cometbft/PubKeyMlDsa65': 'mldsa65',
 };
 
 export class GlobalStateUpdater {
@@ -206,13 +207,17 @@ export class GlobalStateUpdater {
             const cometVotingPower = cometRecord?.votingPower ?? 0;
             if (cometVotingPower !== abciVotingPower) {
                 this.logger.info(
-                    `Validator set update: public key = ${Utils.binaryToHexa(abciRecord.publicKeyBytes)}, voting power = ${abciVotingPower}, previous value = ${cometVotingPower}`
+                    `Validator set update: key type = ${abciRecord.publicKeyType}, public key = ${Utils.binaryToHexa(abciRecord.publicKeyBytes)}, voting power = ${abciVotingPower}, previous value = ${cometVotingPower}`
                 );
                 const cometAddress = CometBFTPublicKeyConverter.convertRawPublicKeyIntoAddress(abciRecord.publicKeyBytes);
                 await database.putValidatorSet(cometAddress, abciRecord);
+                const pubKeyType = ABCI_TO_COMET_KEY_TYPE_MAPPING[abciRecord.publicKeyType];
+                if (pubKeyType === undefined) {
+                    throw new Error(`unable to convert key type '${abciRecord.publicKeyType}'`);
+                }
                 const validatorSetUpdateEntry: CometValidatorSetUpdate = {
                     power: abciVotingPower,
-                    pub_key_type: ABCI_TO_COMET_KEY_TYPE_MAPPING[abciRecord.publicKeyType],
+                    pub_key_type: pubKeyType,
                     pub_key_bytes: abciRecord.publicKeyBytes,
                 };
                 this.validatorSetUpdates.push(validatorSetUpdateEntry);

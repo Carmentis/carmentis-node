@@ -88,6 +88,7 @@ npx protoc \
   --ts_proto_opt=esModuleInterop=true \
   --ts_proto_opt=useDate=false \
   --ts_proto_opt=snakeToCamel=false \
+  --ts_proto_opt=protoJsonFormat=false \
   --plugin=protoc-gen-ts_proto=./node_modules/.bin/protoc-gen-ts_proto \
   --ts_proto_out=src/proto \
   proto/**/*.proto

@@ -11,6 +11,7 @@ const GenesisRunoffOrganizationSchema = v.object({
 const GenesisRunoffNodeSchema = v.object({
     id: v.string(),
     publicKey: v.string(),
+    publicKeyType: v.string(),
     rpcEndpoint: v.string(),
 });
 

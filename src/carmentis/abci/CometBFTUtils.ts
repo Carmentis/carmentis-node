@@ -16,6 +16,8 @@ export class CometBFTUtils {
         const pub_key = validatorUpdate.pub_key;
         if (pub_key.ed25519)
             return CometBFTPublicKeyConverter.convertRawPublicKeyIntoAddress(pub_key.ed25519);
+        if (pub_key.mldsa65)
+            return CometBFTPublicKeyConverter.convertRawPublicKeyIntoAddress(pub_key.mldsa65);
         throw new Error(`Unsupported node public key type`);
     }
 
@@ -28,6 +30,8 @@ export class CometBFTUtils {
         const pub_key = validatorUpdate.pub_key;
         if (pub_key.ed25519)
             return { pub_keyType: 'ed25519', pub_key: pub_key.ed25519 };
+        if (pub_key.mldsa65)
+            return { pub_keyType: 'mldsa65', pub_key: pub_key.mldsa65 };
         throw new Error(`Unsupported node public key type`);
     }
 

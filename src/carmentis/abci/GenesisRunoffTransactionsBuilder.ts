@@ -40,6 +40,7 @@ export class GenesisRunoffTransactionsBuilder {
         issuerEncodedPrivateKey: string,
         issuerEncodedPublicKey: string,
         genesisNodeEncodedPubKey: string,
+        genesisNodePubKeyType: string,
         genesisNodeRpcEndpoint: string,
     ) {
         this.accountHashByAccountId = new Map();
@@ -53,6 +54,7 @@ export class GenesisRunoffTransactionsBuilder {
         this.stringByAlias.set('{{ISSUER_PUBLIC_KEY}}', issuerEncodedPublicKey);
         this.stringByAlias.set('{{ISSUER_PRIVATE_KEY}}', issuerEncodedPrivateKey);
         this.stringByAlias.set('{{GENESIS_NODE_PUBLIC_KEY}}', genesisNodeEncodedPubKey);
+        this.stringByAlias.set('{{GENESIS_NODE_PUBLIC_KEY_TYPE}}', genesisNodePubKeyType);
         this.stringByAlias.set('{{GENESIS_NODE_RPC_END_POINT}}', genesisNodeRpcEndpoint);
     }
 
@@ -170,6 +172,8 @@ export class GenesisRunoffTransactionsBuilder {
 
         const aliasedPublicKey = this.stringByAlias.get(node.publicKey);
         const publicKey = aliasedPublicKey || node.publicKey;
+        const aliasedPublicKeyType = this.stringByAlias.get(node.publicKeyType);
+        const publicKeyType = aliasedPublicKeyType || node.publicKeyType;
         const aliasedRpcEndpoint = this.stringByAlias.get(node.rpcEndpoint);
         const rpcEndpoint = aliasedRpcEndpoint || node.rpcEndpoint;
 
@@ -184,7 +188,7 @@ export class GenesisRunoffTransactionsBuilder {
             {
                 type: SectionType.VN_COMETBFT_PUBLIC_KEY_DECLARATION,
                 cometPublicKey: publicKey,
-                cometPublicKeyType: 'tendermint/PubKeyEd25519',
+                cometPublicKeyType: publicKeyType,
             },
             {
                 type: SectionType.VN_RPC_ENDPOINT,
