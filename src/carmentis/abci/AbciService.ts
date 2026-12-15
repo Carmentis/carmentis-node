@@ -512,11 +512,13 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
     }
 
     private createInitChainResponse(appHash: Uint8Array) {
+        /*
         const consensusParams: ConsensusParams = ConsensusParams.fromPartial({
             validator: {
-                pub_key_types: ['ed25519'], // ['tendermint/PubKeyEd25519']
+                pub_key_types: ['ed25519','mldsa65'], // ['tendermint/PubKeyEd25519']
             },
         });
+        */
         /*
           consensus_params: {
               feature: {
@@ -556,7 +558,7 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
         */
         //      const consensusParams = {};
         return ResponseInitChain.create({
-            consensus_params: consensusParams,
+//          consensus_params: consensusParams,
             validators: [],
             app_hash: appHash,
         });
@@ -1145,12 +1147,27 @@ export class AbciService implements OnModuleInit, AbciHandlerInterface {
 
         // obtain the validator set update and map it to the CometBFT' internal type
         const validatorSetUpdates = globalStateUpdater.getCometValidatorSetUpdates();
-        const validatorUpdate: ValidatorUpdate[] = validatorSetUpdates.map((update) => ({
-            power: update.power,
-            pub_key: {
-                ed25519: update.pub_key_bytes,
-            },
-        }));
+        const validatorUpdate: ValidatorUpdate[] = validatorSetUpdates.map((update) => {
+            let pub_key;
+            switch (update.pub_key_type) {
+                case 'ed25519': {
+                    pub_key = { ed25519: update.pub_key_bytes };
+                    break;
+                }
+                case 'mldsa65': {
+                    pub_key = { mldsa65: update.pub_key_bytes };
+                    break;
+                }
+                default: {
+                    throw new Error(`unsupported key type '${update.pub_key_type}'`);
+                }
+            }
+            const obj = {
+                power: update.power,
+                pub_key,
+            };
+            return obj;
+        });
 
         const consensusParamsUpdate = globalStateUpdater.getCometConsensusParamsUpdate();
 
