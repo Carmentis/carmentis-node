@@ -39,9 +39,16 @@ export class GenesisInitialTransactionsBuilder {
     ) {
         const issuerPublicKey = await issuerPrivateKey.getPublicKey();
         const genesisValidator = request.validators[0];
-        const { pub_key: genesisNodePubKey } =
+        const { pub_key: genesisNodePubKey, pub_keyType } =
             CometBFTUtils.extractNodePublicKeyKeyFromValidatorUpdate(genesisValidator);
-        //const genesisNodePubKey = genesisValidator.pub_key_bytes;
+        const pubKeyTypeMapping: Record<string, string> = {
+            "ed25519": "tendermint/PubKeyEd25519",
+            "mldsa65": "cometbft/PubKeyMlDsa65",
+        };
+        const genesisNodePubkeyType = pubKeyTypeMapping[pub_keyType];
+        if (genesisNodePubkeyType === undefined) {
+            throw new Error(`unsupported key type '${pub_keyType}'`);
+        }
         const genesisNodeRpcEndpoint = this.nodeConfig.getCometbftExposedRpcEndpoint();
         const encoder = CryptoEncoderFactory.defaultStringSignatureEncoder();
 
@@ -51,6 +58,7 @@ export class GenesisInitialTransactionsBuilder {
             await encoder.encodePrivateKey(issuerPrivateKey),
             await encoder.encodePublicKey(issuerPublicKey),
             Base64.encodeBinary(genesisNodePubKey),
+            genesisNodePubkeyType,
             genesisNodeRpcEndpoint,
         );
         const runoffsTransactions = await runoffTransactionsBuilder.createRunoffTransactions();

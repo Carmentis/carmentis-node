@@ -1,3 +1,29 @@
+## [2.1.1](https://github.com/Carmentis/carmentis-node/compare/v2.1.0...v2.1.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* update SDK core to 1.23 ([958dea3](https://github.com/Carmentis/carmentis-node/commit/958dea3c77c9b34bfe4f8e77d0c28142a9427ed8))
+
+# [2.1.0](https://github.com/Carmentis/carmentis-node/compare/v2.0.0...v2.1.0) (2026-12-15)
+
+
+### Features
+
+* proto upgrade for Comet 0.40.1 ([fcd3d31](https://github.com/Carmentis/carmentis-node/commit/fcd3d3113c452448e174280610d7c059b7dc68af))
+
+# [2.0.0](https://github.com/Carmentis/carmentis-node/compare/v1.8.1...v2.0.0) (2026-12-10)
+
+
+### Bug Fixes
+
+* update SDK core version ([4fe55ea](https://github.com/Carmentis/carmentis-node/commit/4fe55ea02262198896a8c8da8d3fcebfec38a138))
+
+
+### BREAKING CHANGES
+
+* This release contains a new version of the SDK breaking the internal state of the application ledger.
+
 ## [1.8.1](https://github.com/Carmentis/carmentis-node/compare/v1.8.0...v1.8.1) (2026-12-09)
 
 
